@@ -326,6 +326,36 @@ public class MessageRouterServerTests
     }
 
     [Fact]
+    public async Task It_stamps_the_client_id_of_the_caller_as_the_source_of_a_service_invocation()
+    {
+        var service = await CreateAndConnectClient();
+
+        service.Handle(
+            (InvokeRequest req) => new InvokeResponse
+                {RequestId = req.RequestId, Payload = MessageBuffer.Create("test-response")});
+
+        var caller = await CreateAndConnectClient();
+
+        await service.SendToServer(RegisterRequest(new RegisterServiceRequest {Endpoint = "test-service"}));
+        await WaitForCompletionAsync();
+
+        await caller.SendToServer(
+            RegisterRequest(
+                new InvokeRequest
+                {
+                    RequestId = "1",
+                    Endpoint = "test-service",
+                    Payload = MessageBuffer.Create("test-payload"),
+                    SourceId = "forged-client-id"
+                }));
+
+        await WaitForCompletionAsync();
+
+        service.Expect<InvokeRequest>(
+            msg => msg.Endpoint == "test-service" && msg.SourceId == caller.ClientId,
+            Times.Once);
+    }
+    [Fact]
     public async Task It_handles_service_invocation_with_error()
     {
         var service = await CreateAndConnectClient();
