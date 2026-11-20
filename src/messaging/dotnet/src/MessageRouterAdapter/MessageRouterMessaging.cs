@@ -27,7 +27,7 @@ namespace MorganStanley.ComposeUI.MessagingAdapter;
 /// This class adapts the lower-level <see cref="IMessagingService"/> interface to the <see cref="IMessaging"/> abstraction,
 /// and ensures that exceptions from the message router are wrapped in adapter-specific exceptions.
 /// </remarks>
-internal class MessageRouterMessaging : IMessaging
+internal class MessageRouterMessaging : IMessagingWithContext
 {
     private readonly IMessageRouter _messageRouter;
     public string? ClientId => _messageRouter.ClientId;
@@ -94,13 +94,23 @@ internal class MessageRouterMessaging : IMessaging
     /// <param name="subscriber">The callback to invoke when a message is received.</param>
     /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
     /// <returns>A <see cref="ValueTask"/> representing the asynchronous operation.</returns>
-    public async ValueTask<IAsyncDisposable> RegisterServiceAsync(string serviceName, Messaging.Abstractions.ServiceHandler subscriber, CancellationToken cancellationToken = default)
+    public ValueTask<IAsyncDisposable> RegisterServiceAsync(string serviceName, Messaging.Abstractions.ServiceHandler subscriber, CancellationToken cancellationToken = default) =>
+        RegisterServiceAsync(serviceName, (request, _) => subscriber(request), cancellationToken);
+
+    /// <summary>
+    /// Registers a service endpoint with a subscriber callback that also receives information about the caller.
+    /// </summary>
+    /// <param name="serviceName">The name of the service to register.</param>
+    /// <param name="subscriber">The callback to invoke when the service is invoked.</param>
+    /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
+    /// <returns>A <see cref="ValueTask"/> representing the asynchronous operation.</returns>
+    public async ValueTask<IAsyncDisposable> RegisterServiceAsync(string serviceName, ServiceHandlerWithContext subscriber, CancellationToken cancellationToken = default)
     {
         await WrapMessageRouterExceptionsAsync(() =>
         _messageRouter.RegisterServiceAsync(serviceName, async (name, buffer, context) =>
         {
             var payload = buffer?.GetString() ?? string.Empty;
-            var result = await subscriber(payload);
+            var result = await subscriber(payload, new MessagingContext(context.SourceId ?? string.Empty, context.CorrelationId));
 
             return string.IsNullOrEmpty(result) ? null : MessageBuffer.Create(result);
         }, cancellationToken));

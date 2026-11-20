@@ -27,6 +27,7 @@ public static class ServiceCollectionMessageRouterMessagingAdapterExtensions
     public static IServiceCollection AddMessageRouterMessagingAdapter(this IServiceCollection services)
     {
         services.AddSingleton<IMessaging, MessageRouterMessaging>();
+        services.AddSingleton<IMessagingWithContext>(serviceProvider => (IMessagingWithContext)serviceProvider.GetRequiredService<IMessaging>());
         services.AddTransient<IStartupAction, MessageRouterAdapterStartupAction>();
 
         return services;

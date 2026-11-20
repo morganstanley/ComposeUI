@@ -33,6 +33,13 @@ public delegate ValueTask TopicMessageHandler<T>(T payload);
 public delegate ValueTask<string?> ServiceHandler(string? request);
 
 /// <summary>
+/// The delegate type that gets called when a service is invoked. It also receives information about the caller.
+/// </summary>
+/// <param name="request">The request payload</param>
+/// <param name="context">Information about the caller</param>
+public delegate ValueTask<string?> ServiceHandlerWithContext(string? request, MessagingContext context);
+
+/// <summary>
 /// A generic delegate type to be used with typed service registrations e.g. <see cref="MessagingServiceJsonExtensions.RegisterJsonServiceAsync{TRequest, TResult}(IMessaging, string, Func{TRequest?, ValueTask{TResult?}}, System.Text.Json.JsonSerializerOptions, CancellationToken)"/>
 /// </summary>
 /// <typeparam name="TRequest"></typeparam>
