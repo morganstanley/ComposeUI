@@ -51,10 +51,43 @@ describe('JsonMessaging', () => {
             });
 
             await jsonMessaging.subscribeJson('topic', handler);
-            expect(handler).toHaveBeenCalledWith(payload);
+            expect(handler).toHaveBeenCalledWith(payload, undefined);
 
             await jsonMessaging.publishJson('topic', payload);
             expect(mockMessaging.publish).toHaveBeenCalledWith('topic', JSON.stringify(payload), undefined);
+        });
+    });
+
+    describe('caller context', () => {
+        it('should pass the publisher context to a typed topic subscriber', async () => {
+            const payload = { data: 'test' };
+            const context = { sourceId: 'publisher-1', correlationId: 'corr-1' };
+            const handler = vi.fn();
+            (mockMessaging.subscribe as any).mockImplementation(async (topic: string, callback: any) => {
+                await callback(JSON.stringify(payload), context);
+                return { unsubscribe: vi.fn() };
+            });
+
+            await jsonMessaging.subscribeJson('topic', handler);
+
+            expect(handler).toHaveBeenCalledWith(payload, context);
+        });
+
+        it('should pass the caller context to a typed service handler', async () => {
+            const request = { data: 'test' };
+            const context = { sourceId: 'caller-1', correlationId: 'corr-2' };
+            const handler = vi.fn().mockResolvedValue({ result: 'success' });
+            let registered: any;
+            (mockMessaging.registerService as any).mockImplementation(async (name: string, callback: any) => {
+                registered = callback;
+                return { dispose: vi.fn() };
+            });
+
+            await jsonMessaging.registerJsonService('service', handler);
+            const response = await registered(JSON.stringify(request), context);
+
+            expect(handler).toHaveBeenCalledWith(request, context);
+            expect(response).toBe(JSON.stringify({ result: 'success' }));
         });
     });
 

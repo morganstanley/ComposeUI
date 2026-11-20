@@ -13,6 +13,7 @@
 
 import { IMessaging } from './IMessaging';
 import { TopicMessageHandler, ServiceHandler, TypedServiceHandler } from './Delegates';
+import { MessageContext } from './MessageContext';
 import { Unsubscribable } from 'rxjs';
 
 /**
@@ -73,18 +74,18 @@ export class JsonMessaging implements IMessaging {
      * Subscribes with a typed JSON payload handler.
      * @typeParam TPayload Deserialized payload type.
      * @param topic Topic identifier.
-     * @param typedSubscriber Callback receiving the typed payload.
+     * @param typedSubscriber Callback receiving the typed payload and, when available, information about the sender.
      * @param cancellationToken Optional abort signal.
      * @returns Promise resolving to an Unsubscribable for the subscription.
      */
     async subscribeJson<TPayload>(
         topic: string,
-        typedSubscriber: (payload: TPayload) => void | Promise<void>,
+        typedSubscriber: (payload: TPayload, context?: MessageContext) => void | Promise<void>,
         cancellationToken?: AbortSignal
     ): Promise<Unsubscribable> {
-        const jsonSubscriber: TopicMessageHandler = async (message: string): Promise<void> => {
+        const jsonSubscriber: TopicMessageHandler = async (message: string, context?: MessageContext): Promise<void> => {
             const payload = JSON.parse(message) as TPayload;
-            await typedSubscriber(payload);
+            await typedSubscriber(payload, context);
         };
 
         return this.messaging.subscribe(topic, jsonSubscriber, cancellationToken);
@@ -174,9 +175,9 @@ export class JsonMessaging implements IMessaging {
     private createJsonServiceHandler<TRequest, TResult>(
         realHandler: TypedServiceHandler<TRequest, TResult>
     ): ServiceHandler {
-        return async (payload?: string | null): Promise<string | null> => {
+        return async (payload?: string | null, context?: MessageContext): Promise<string | null> => {
             const request = payload == null ? null : JSON.parse(payload) as TRequest;
-            const result = await realHandler(request);
+            const result = await realHandler(request, context);
 
             if (typeof result === 'string') {
                 return result;
