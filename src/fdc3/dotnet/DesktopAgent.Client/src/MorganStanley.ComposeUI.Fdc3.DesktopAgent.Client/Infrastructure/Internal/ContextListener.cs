@@ -23,7 +23,6 @@ using MorganStanley.ComposeUI.Fdc3.DesktopAgent.Shared;
 using MorganStanley.ComposeUI.Fdc3.DesktopAgent.Shared.Contracts;
 using MorganStanley.ComposeUI.Fdc3.DesktopAgent.Shared.Exceptions;
 using MorganStanley.ComposeUI.Messaging.Abstractions;
-using ContextMetadata = MorganStanley.ComposeUI.Fdc3.DesktopAgent.Shared.Protocol.ContextMetadata;
 
 namespace MorganStanley.ComposeUI.Fdc3.DesktopAgent.Client.Infrastructure.Internal;
 
@@ -75,34 +74,40 @@ internal class ContextListener<T> : IListener, IAsyncDisposable
         _logger = logger ?? NullLogger<ContextListener<T>>.Instance;
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
-        await Unsubscribe();
+        Unsubscribe();
+        return new ValueTask();
     }
 
-    public async Task Unsubscribe()
+    public void Unsubscribe()
     {
         try
         {
-            await _subscriptionLock.WaitAsync().ConfigureAwait(false);
+            _subscriptionLock.Wait();
             if (!_isSubscribed)
             {
                 return;
             }
 
-            try
+            async Task UnregisterAndCatchAsync()
             {
-                await UnregisterContextListenerAsync();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error during UnregisterContextListenerAsync.");
+                try
+                {
+                    await UnregisterContextListenerAsync();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error during UnregisterContextListenerAsync.");
+                }
             }
 
-            if (_subscription != null)
-            {
-                await _subscription.DisposeAsync().ConfigureAwait(false);
-            }
+            _ = UnregisterAndCatchAsync();
+
+            _subscription?.DisposeAsync()
+                .ConfigureAwait(false)
+                .GetAwaiter()
+                .GetResult();
 
             _isSubscribed = false;
 
@@ -143,63 +148,27 @@ internal class ContextListener<T> : IListener, IAsyncDisposable
 
             _subscription = await _messaging.SubscribeAsync(
                 topic.Broadcast,
-                serializedPayload =>
+                serializedContext =>
                 {
                     //Messaging implementation by default should not pass the message back to the sender if that is subscribed to the same topic.
-                    if (string.IsNullOrEmpty(serializedPayload))
+                    if (string.IsNullOrEmpty(serializedContext))
                     {
-                        _logger.LogWarning("Null payload was received: {SerializedPayload}...", serializedPayload);
+                        _logger.LogWarning("Null context was received: {SerializedContext}...", serializedContext);
                         return new ValueTask();
                     }
 
-                    // FDC3 3.0: Parse BroadcastPayload to extract context and metadata
-                    string? contextJson = null;
-                    ContextMetadata? metadata = null;
-
-                    try
-                    {
-                        var payload = JsonSerializer.Deserialize<BroadcastPayload>(serializedPayload, _jsonSerializerOptions);
-                        if (payload?.Context != null)
-                        {
-                            contextJson = payload.Context;
-                            metadata = payload.Metadata;
-                        }
-                        else
-                        {
-                            // Fallback: try to parse as raw context (backward compatibility)
-                            contextJson = serializedPayload;
-                        }
-                    }
-                    catch (JsonException)
-                    {
-                        // Fallback: try to parse as raw context (backward compatibility)
-                        contextJson = serializedPayload;
-                    }
-
-                    if (string.IsNullOrEmpty(contextJson))
-                    {
-                        _logger.LogWarning("Empty context in payload");
-                        return new ValueTask();
-                    }
-
-                    string? contextType = null;
-                    if (JsonNode.Parse(contextJson, new JsonNodeOptions { PropertyNameCaseInsensitive = true }) is JsonObject contextNode &&
-                        contextNode.TryGetPropertyValue("type", out var typeNode) &&
-                        typeNode != null)
-                    {
-                        contextType = typeNode.GetValue<string>();
-                    }
+                    var contextType = (string?)JsonNode.Parse(serializedContext, new JsonNodeOptions { PropertyNameCaseInsensitive = true })?["type"];
 
                     if (contextType != null && contextType != _contextType && !string.IsNullOrEmpty(_contextType))
                     {
                         return new ValueTask();
                     }
 
-                    var context = JsonSerializer.Deserialize<T>(contextJson!, _jsonSerializerOptions);
+                    var context = JsonSerializer.Deserialize<T>(serializedContext!, _jsonSerializerOptions);
 
                     if (_logger.IsEnabled(LogLevel.Debug))
                     {
-                        _logger.LogDebug("Context received: {SerializedContext}; Type to deserialize to: {Type}...", contextJson, typeof(T));
+                        _logger.LogDebug("Context received: {SerializedContext}; Type to deserialize to: {Type}...", serializedContext, typeof(T));
                     }
 
                     if (!_isOpenedAppContextHandled)
