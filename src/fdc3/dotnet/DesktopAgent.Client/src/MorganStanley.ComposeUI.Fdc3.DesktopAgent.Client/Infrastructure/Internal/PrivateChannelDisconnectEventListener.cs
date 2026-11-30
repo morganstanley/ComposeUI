@@ -59,16 +59,16 @@ internal class PrivateChannelDisconnectEventListener : IListener
         }
     }
 
-    public async Task Unsubscribe()
+    public void Unsubscribe()
     {
-        await UnsubscribeCoreAsync(true);
+        UnsubscribeCore(true);
     }
 
-    internal async Task UnsubscribeCoreAsync(bool doCallback)
+    internal void UnsubscribeCore(bool doCallback)
     {
         try
         {
-            await _semaphoreSlim.WaitAsync().ConfigureAwait(false);
+            _semaphoreSlim.Wait();
 
             _subscribed = false;
 
