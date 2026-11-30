@@ -387,8 +387,7 @@ internal class Fdc3DesktopAgentService : IFdc3DesktopAgentService
                     intentResolution!.ResultChannelId,
                     intentResolution!.ResultChannelType,
                     intentResolution!.ResultContext,
-                    intentResolution!.ResultVoid,
-                    intentResolution!.ContextMetadata);
+                    intentResolution!.ResultVoid);
             }
             else
             {
@@ -809,12 +808,6 @@ internal class Fdc3DesktopAgentService : IFdc3DesktopAgentService
             _logger.LogWarning("Source app did not register its raiseable intent(s) for context: {ContextType} in the `raises` section of AppDirectory.", contextType);
         }
 
-        var sourceAppIdentifier = new AppIdentifier
-        {
-            AppId = sourceApp.AppId,
-            InstanceId = fdc3SourceInstanceId.ToString()
-        };
-
         var filteredAppIntents = await GetAppIntentsByRequestAsync(contextType: contextType, targetAppIdentifier: request.TargetAppIdentifier).ConfigureAwait(false);
 
         if (filteredAppIntents.AppIntents == null || !filteredAppIntents.AppIntents.Any())
@@ -858,9 +851,7 @@ internal class Fdc3DesktopAgentService : IFdc3DesktopAgentService
                 Context = request.Context,
                 Intent = resolverUIIntentResponse.SelectedIntent!,
                 RaisedIntentMessageId = request.MessageId,
-                SourceAppInstanceId = new(request.Fdc3InstanceId),
-                NewInstance = request.NewInstance,
-                ContextMetadata = CreateContextMetadata(request.Metadata, sourceAppIdentifier)
+                SourceAppInstanceId = new(request.Fdc3InstanceId)
             };
         }
         else if (filteredAppIntents.AppIntents.Count == 0)
@@ -880,9 +871,7 @@ internal class Fdc3DesktopAgentService : IFdc3DesktopAgentService
                 Context = request.Context,
                 Intent = filteredAppIntents.AppIntents.Values.First()!.Intent.Name,
                 RaisedIntentMessageId = request.MessageId,
-                SourceAppInstanceId = new(request.Fdc3InstanceId),
-                NewInstance = request.NewInstance,
-                ContextMetadata = CreateContextMetadata(request.Metadata, sourceAppIdentifier)
+                SourceAppInstanceId = new(request.Fdc3InstanceId)
             };
         }
 
@@ -956,12 +945,6 @@ internal class Fdc3DesktopAgentService : IFdc3DesktopAgentService
             _logger.LogWarning("Source app did not register its raiseable intent(s) for context: {ContextType} in the `raises` section of AppDirectory.", contextType);
         }
 
-        var sourceAppIdentifier = new AppIdentifier
-        {
-            AppId = sourceApp.AppId,
-            InstanceId = fdc3SourceInstanceId.ToString()
-        };
-
         var intentQueryResult = await GetAppIntentsByRequestAsync(request.Intent, contextType, targetAppIdentifier: request.TargetAppIdentifier).ConfigureAwait(false);
 
         if (intentQueryResult.Error != null)
@@ -986,9 +969,7 @@ internal class Fdc3DesktopAgentService : IFdc3DesktopAgentService
             Context = request.Context,
             Intent = request.Intent,
             RaisedIntentMessageId = request.MessageId,
-            SourceAppInstanceId = new(request.Fdc3InstanceId),
-            NewInstance = request.NewInstance,
-            ContextMetadata = CreateContextMetadata(request.Metadata, sourceAppIdentifier)
+            SourceAppInstanceId = new(request.Fdc3InstanceId)
         };
 
         if (appIntent.Apps.Count() == 1)
@@ -1107,8 +1088,7 @@ internal class Fdc3DesktopAgentService : IFdc3DesktopAgentService
 
         try
         {
-            if (!raiseIntentSpecification.NewInstance.GetValueOrDefault()
-                && !string.IsNullOrEmpty(raiseIntentSpecification.TargetAppMetadata.InstanceId))
+            if (!string.IsNullOrEmpty(raiseIntentSpecification.TargetAppMetadata.InstanceId))
             {
                 var raisedIntentMessageId = StoreRaisedIntentForTarget(raiseIntentSpecification);
 
@@ -1265,8 +1245,7 @@ internal class Fdc3DesktopAgentService : IFdc3DesktopAgentService
             raiseIntentMessageId: raiseIntentSpecification.RaisedIntentMessageId,
             intent: raiseIntentSpecification.Intent,
             originFdc3InstanceId: raiseIntentSpecification.SourceAppInstanceId.ToString(),
-            contextToHandle: raiseIntentSpecification.Context,
-            contextMetadata: raiseIntentSpecification.ContextMetadata);
+            contextToHandle: raiseIntentSpecification.Context);
 
         //At this point the InstanceId should be not null.
         _raisedIntentResolutions.AddOrUpdate(
@@ -1298,8 +1277,6 @@ internal class Fdc3DesktopAgentService : IFdc3DesktopAgentService
             InstanceId = raiseIntentSpecification.SourceAppInstanceId.ToString()
         };
 
-        var contextMetadata = CreateContextMetadata(raiseIntentSpecification.ContextMetadata, sourceAppIdentifier);
-
         return Task.FromResult<RaiseIntentResolutionMessage?>(
             new()
             {
@@ -1309,22 +1286,12 @@ internal class Fdc3DesktopAgentService : IFdc3DesktopAgentService
                 {
                     MessageId = raisedIntentMessageId,
                     Context = raiseIntentSpecification.Context,
-                    ContextMetadata = contextMetadata
+                    ContextMetadata = new ContextMetadata
+                    {
+                        Source = sourceAppIdentifier
+                    }
                 }
             });
-    }
-
-    private static ContextMetadata CreateContextMetadata(ContextMetadata? metadata, AppIdentifier sourceAppIdentifier)
-    {
-        return new ContextMetadata
-        {
-            Source = sourceAppIdentifier,
-            Timestamp = metadata?.Timestamp ?? DateTime.UtcNow,
-            TraceId = metadata?.TraceId,
-            Signature = metadata?.Signature,
-            AntiReplay = metadata?.AntiReplay,
-            Custom = metadata?.Custom
-        };
     }
 
     private async Task<IntentQueryResult> GetAppIntentsByRequestAsync(

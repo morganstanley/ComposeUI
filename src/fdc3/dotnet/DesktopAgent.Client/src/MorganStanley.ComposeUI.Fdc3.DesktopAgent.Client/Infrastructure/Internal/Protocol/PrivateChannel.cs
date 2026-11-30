@@ -21,7 +21,6 @@ using MorganStanley.ComposeUI.Fdc3.DesktopAgent.Shared.Contracts;
 using MorganStanley.ComposeUI.Fdc3.DesktopAgent.Shared.Exceptions;
 using MorganStanley.ComposeUI.Messaging.Abstractions;
 using DisplayMetadata = MorganStanley.ComposeUI.Fdc3.DesktopAgent.Shared.Protocol.DisplayMetadata;
-using SystemAction = System.Action;
 
 namespace MorganStanley.ComposeUI.Fdc3.DesktopAgent.Client.Infrastructure.Internal.Protocol;
 
@@ -29,7 +28,7 @@ internal class PrivateChannel : Channel, IPrivateChannel, IAsyncDisposable
 {
     private readonly ILogger<PrivateChannel> _logger;
     private readonly PrivateChannelTopics _privateChannelTopics;
-    private readonly SystemAction _onDisconnect;
+    private readonly Action _onDisconnect;
     private readonly string _internalEventsTopic;
     private readonly bool _isOriginalCreator;
     private readonly string _remoteContextListenersService;
@@ -49,14 +48,13 @@ internal class PrivateChannel : Channel, IPrivateChannel, IAsyncDisposable
 
     public PrivateChannel(
         string channelId, 
-        IMessaging messaging,
-        string appId,
+        IMessaging messaging, 
         string instanceId,
         bool isOriginalCreator,
-        SystemAction onDisconnect,
+        Action onDisconnect,
         DisplayMetadata? displayMetadata = null,
         ILoggerFactory? loggerFactory = null) 
-        : base(channelId, ChannelType.Private, messaging, appId, instanceId, null, displayMetadata, loggerFactory)
+        : base(channelId, ChannelType.Private, messaging, instanceId, null, displayMetadata, loggerFactory)
     {
         _privateChannelTopics = Fdc3Topic.PrivateChannel(channelId);
         _internalEventsTopic = _privateChannelTopics.Events;
@@ -66,19 +64,6 @@ internal class PrivateChannel : Channel, IPrivateChannel, IAsyncDisposable
         _logger = LoggerFactory.CreateLogger<PrivateChannel>();
 
         Task.Run(() => InitializeAsync());
-    }
-
-    // Backward-compatible overload used by older tests/callers that do not pass appId.
-    public PrivateChannel(
-        string channelId,
-        IMessaging messaging,
-        string instanceId,
-        bool isOriginalCreator,
-        SystemAction onDisconnect,
-        DisplayMetadata? displayMetadata = null,
-        ILoggerFactory? loggerFactory = null)
-        : this(channelId, messaging, string.Empty, instanceId, isOriginalCreator, onDisconnect, displayMetadata, loggerFactory)
-    {
     }
 
     private async ValueTask InitializeAsync()
@@ -169,8 +154,7 @@ internal class PrivateChannel : Channel, IPrivateChannel, IAsyncDisposable
         }
     }
 
-    // FDC3 3.0: Changed from async void to return Task for proper async support
-    public async Task DisconnectAsync()
+    public async void Disconnect()
     {
         await _initializationTaskCompletionSource.Task.ConfigureAwait(false);
 
@@ -186,7 +170,7 @@ internal class PrivateChannel : Channel, IPrivateChannel, IAsyncDisposable
             _isDisconnected = true;
             foreach (var handler in _addContextListenerHandlers)
             {
-                await handler.UnsubscribeCoreAsync(false).ConfigureAwait(false);
+                handler.UnsubscribeCore(false);
 
                 if (_logger.IsEnabled(LogLevel.Trace))
                 {
@@ -196,7 +180,7 @@ internal class PrivateChannel : Channel, IPrivateChannel, IAsyncDisposable
 
             foreach (var handler in _unsubscribeHandlers)
             {
-                await handler.UnsubscribeCoreAsync(false).ConfigureAwait(false);
+                handler.UnsubscribeCore(false);
 
                 if (_logger.IsEnabled(LogLevel.Trace))
                 {
@@ -206,7 +190,7 @@ internal class PrivateChannel : Channel, IPrivateChannel, IAsyncDisposable
 
             foreach (var handler in _disconnectHandlers)
             {
-                await handler.UnsubscribeCoreAsync(false).ConfigureAwait(false);
+                handler.UnsubscribeCore(false);
 
                 if (_logger.IsEnabled(LogLevel.Trace))
                 {
@@ -223,7 +207,7 @@ internal class PrivateChannel : Channel, IPrivateChannel, IAsyncDisposable
                 try
                 {
                     //Fire and forget
-                    _ = listener.Unsubscribe();
+                    listener.Unsubscribe();
 
                     if (_logger.IsEnabled(LogLevel.Trace))
                     {
@@ -258,14 +242,6 @@ internal class PrivateChannel : Channel, IPrivateChannel, IAsyncDisposable
         }
     }
 
-    /// <summary>
-    /// FDC3 3.0: Disconnect from the private channel.
-    /// </summary>
-    public async Task Disconnect()
-    {
-        await DisconnectAsync();
-    }
-
     public IListener OnAddContextListener(Action<string?> handler)
     {
         try
@@ -295,7 +271,7 @@ internal class PrivateChannel : Channel, IPrivateChannel, IAsyncDisposable
         }
     }
 
-    public IListener OnDisconnect(SystemAction handler)
+    public IListener OnDisconnect(Action handler)
     {
         try
         {
@@ -578,7 +554,7 @@ internal class PrivateChannel : Channel, IPrivateChannel, IAsyncDisposable
     {
         await _initializationTaskCompletionSource.Task.ConfigureAwait(false);
 
-        await Disconnect().ConfigureAwait(false);
+        Disconnect();
         await _serviceRegistration.DisposeAsync().ConfigureAwait(false);
         await _subscription.DisposeAsync().ConfigureAwait(false);
     }

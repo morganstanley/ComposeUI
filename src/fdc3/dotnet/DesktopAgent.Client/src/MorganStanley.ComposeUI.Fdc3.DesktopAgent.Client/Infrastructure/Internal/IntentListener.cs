@@ -81,23 +81,23 @@ internal class IntentListener<T> : IListener
         }        
     }
 
-    public async Task Unsubscribe()
+    public void Unsubscribe()
     {
         try
         {
-            await _semaphore.WaitAsync().ConfigureAwait(false);
+            _semaphore.Wait();
 
             var request = CreateUnsubscribeRequest();
             LogDebug("Unsubscribing intent listener for intent {Intent} and instanceId {InstanceId}...", _intent, _instanceId);
 
-            var response = await _messaging.InvokeJsonServiceAsync<IntentListenerRequest, IntentListenerResponse>(
+            var response = _messaging.InvokeJsonServiceAsync<IntentListenerRequest, IntentListenerResponse>(
                 Fdc3Topic.AddIntentListener,
                 request,
-                _jsonSerializerOptions).ConfigureAwait(false);
+                _jsonSerializerOptions).GetAwaiter().GetResult();
 
             ValidateUnsubscribeResponse(response);
 
-            await _subscription.DisposeAsync().ConfigureAwait(false);
+            _subscription.DisposeAsync().GetAwaiter().GetResult();
 
             LogDebug("Successfully unsubscribed intent listener for intent {Intent} and instanceId {InstanceId}.", _intent, _instanceId);
             _isRegistered = false;
