@@ -32,6 +32,7 @@ internal class MessageRouterServer : IMessageRouterServer
         _accessTokenValidator = dependencies.AccessTokenValidator;
         _connectTimeout = dependencies.ConnectTimeout;
         _clientAuthenticator = dependencies.ClientAuthenticator;
+        _requestAuthorizer = dependencies.RequestAuthorizer;
         _logger = logger ?? NullLogger<MessageRouterServer>.Instance;
     }
 
@@ -95,6 +96,23 @@ internal class MessageRouterServer : IMessageRouterServer
     private readonly IAccessTokenValidator? _accessTokenValidator;
     private readonly TimeSpan _connectTimeout;
     private readonly IClientAuthenticator? _clientAuthenticator;
+    private readonly IRequestAuthorizer? _requestAuthorizer;
+
+    /// <summary>
+    /// Fails the request if the registered <see cref="IRequestAuthorizer"/> does not allow it.
+    /// </summary>
+    private async ValueTask Authorize(Client client, RequestOperation operation, string name)
+    {
+        if (_requestAuthorizer == null)
+        {
+            return;
+        }
+
+        if (!await _requestAuthorizer.IsAllowed(client.Principal, operation, name))
+        {
+            throw ThrowHelper.AuthorizationFailed($"The client is not allowed to perform '{operation}' on '{name}'");
+        }
+    }
 
     private async Task HandleConnectRequest(
         Client client,
@@ -154,6 +172,8 @@ internal class MessageRouterServer : IMessageRouterServer
 
         try
         {
+            await Authorize(client, RequestOperation.Invoke, message.Endpoint);
+
             Client? serviceClient = null;
 
             if (!_serviceRegistrations.TryGetValue(message.Endpoint, out var serviceClientId)
@@ -263,6 +283,8 @@ internal class MessageRouterServer : IMessageRouterServer
             if (string.IsNullOrWhiteSpace(message.Topic))
                 return;
 
+            await Authorize(client, RequestOperation.Publish, message.Topic);
+
             var topic = _topics.GetOrAdd(message.Topic, topicName => new Topic(topicName, ImmutableHashSet<string>.Empty));
 
             var outgoingMessage = new Protocol.Messages.TopicMessage
@@ -322,6 +344,8 @@ internal class MessageRouterServer : IMessageRouterServer
         {
             Endpoint.Validate(message.Endpoint);
 
+            await Authorize(client, RequestOperation.RegisterService, message.Endpoint);
+
             if (!_serviceRegistrations.TryAdd(message.Endpoint, client.ClientId))
                 throw ThrowHelper.DuplicateEndpoint(message.Endpoint);
 
@@ -363,6 +387,8 @@ internal class MessageRouterServer : IMessageRouterServer
         try
         {
             Protocol.Topic.Validate(message.Topic);
+
+            await Authorize(client, RequestOperation.Subscribe, message.Topic);
 
             var topic = _topics.AddOrUpdate(
                 message.Topic,

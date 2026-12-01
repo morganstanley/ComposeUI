@@ -86,5 +86,27 @@ public sealed class MessageRouterServerBuilder
         return this;
     }
 
+    /// <summary>
+    /// Registers an <see cref="IRequestAuthorizer"/> that decides which clients may use which services and topics.
+    /// Without one, every connected client may use any name.
+    /// </summary>
+    public MessageRouterServerBuilder UseRequestAuthorizer(IRequestAuthorizer authorizer)
+    {
+        ServiceCollection.AddSingleton(authorizer);
+
+        return this;
+    }
+
+    /// <summary>
+    /// Registers an <see cref="IRequestAuthorizer"/> that decides which clients may use which services and topics.
+    /// Without one, every connected client may use any name.
+    /// </summary>
+    public MessageRouterServerBuilder UseRequestAuthorizer(Func<IServiceProvider, IRequestAuthorizer> factory)
+    {
+        ServiceCollection.AddSingleton(factory);
+
+        return this;
+    }
+
     public IServiceCollection ServiceCollection { get; }
 }

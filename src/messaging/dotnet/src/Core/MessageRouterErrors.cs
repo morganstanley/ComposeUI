@@ -65,6 +65,12 @@ public static class MessageRouterErrors
     public const string AuthenticationFailed = "AuthenticationFailed";
 
     /// <summary>
+    /// Sent by the server if the client is not allowed to perform the request, for example because it tried to
+    /// register a service name that is reserved for the host.
+    /// </summary>
+    public const string AuthorizationFailed = "AuthorizationFailed";
+
+    /// <summary>
     /// Client side error that occurs when connecting to the Message Router server fails.
     /// </summary>
     public const string ConnectionFailed = "ConnectionFailed";
