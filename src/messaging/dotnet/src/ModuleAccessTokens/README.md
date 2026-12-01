@@ -72,7 +72,39 @@ The authentication type of the identity is `MessageRouterClaimTypes.Authenticati
 
 A connection is rejected if its token is missing, unknown or has been revoked.
 
-> **Note:** the server currently stores the principal but does not yet expose it to services or use it to authorise requests. Establishing the identity is the first step, and enforcing access rules on top of it is not part of this library yet.
+The identity tells the server which module a client is. It does not say what the module may read: the Message Router stays a public pub/sub bus, and the only access rule in this library is the set of reserved names below.
+
+## Reserved names
+
+`ReservedNameAuthorizer` is an `IRequestAuthorizer` that keeps service and topic names for the host. A module cannot perform the operations of a rule on the names that the rule reserves, and the host can. The request of a module fails with the `AuthorizationFailed` error.
+
+```csharp
+var authorizer = new ReservedNameAuthorizer(
+    new[]
+    {
+        // Modules register their own services below this path.
+        ReservedNameRule.Allow(RequestOperation.RegisterService, "MyHost/instances/"),
+
+        // The other services under MyHost/ belong to the host.
+        ReservedNameRule.Reserve(RequestOperation.RegisterService, "MyHost/"),
+
+        // Only the host publishes to these topics, anyone can still subscribe.
+        ReservedNameRule.Reserve(RequestOperation.Publish, "MyHost/events/"),
+    });
+
+services.AddMessageRouterServer(mr => mr
+    .UseWebSockets()
+    .UseModuleAccessTokens()
+    .UseRequestAuthorizer(authorizer));
+```
+
+- The first rule that matches a request decides, so put an `Allow` exception before the `Reserve` rule it belongs to.
+- A request that no rule matches is allowed.
+- A name matches if it starts with the prefix and, when there is a suffix, ends with it. A prefix that ends with `/` matches the names below that path, not the path itself. Names are case sensitive.
+- A rule applies only to its operations: `RegisterService`, `Invoke`, `Publish` and `Subscribe`, which can be combined.
+- A name that a rule allows is open to every client. The authorizer does not check that a module registers only names that carry its own instance ID.
+
+The ComposeUI shell reserves the services under `ComposeUI/` for itself, so modules cannot register them. The services that the FDC3 clients in the modules register themselves, the channel selector and the private channel context handlers, stay open. The shell also keeps the publishing of raised intent resolutions for the FDC3 desktop agent. An application that registers a service under `ComposeUI/` from a module has to use another name.
 
 ## Security notes
 
