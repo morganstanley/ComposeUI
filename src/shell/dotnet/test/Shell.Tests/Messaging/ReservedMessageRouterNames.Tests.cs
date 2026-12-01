@@ -75,6 +75,16 @@ public class ReservedMessageRouterNamesTests
         (await IsAllowed(Module(), RequestOperation.RegisterService, name)).Should().BeTrue();
     }
 
+    // Only the desktop agent tells an intent listener that its intent was raised.
+    [Fact]
+    public async Task A_module_cannot_publish_the_resolution_of_a_raised_intent()
+    {
+        const string name = "ComposeUI/fdc3/v2.0/raiseIntent/intent-1/instance-1";
+
+        (await IsAllowed(Module(), RequestOperation.Publish, name)).Should().BeFalse();
+        (await IsAllowed(Host(), RequestOperation.Publish, name)).Should().BeTrue();
+    }
+
     [Theory]
     [InlineData(RequestOperation.Invoke, "ComposeUI/fdc3/v2.0/raiseIntent")]
     [InlineData(RequestOperation.Invoke, "ComposeUI/fdc3/v2.0/getInfo")]

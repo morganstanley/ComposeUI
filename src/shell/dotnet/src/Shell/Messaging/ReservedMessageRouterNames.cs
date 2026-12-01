@@ -42,5 +42,8 @@ internal static class ReservedMessageRouterNames
 
         // Modules must not be able to take over the services of the shell, e.g. the FDC3 desktop agent.
         ReservedNameRule.Reserve(RequestOperation.RegisterService, Root),
+
+        // The intent listeners of the modules subscribe to these topics, but only the desktop agent may publish to them.
+        ReservedNameRule.Reserve(RequestOperation.Publish, Fdc3Root + "raiseIntent/"),
     };
 }
