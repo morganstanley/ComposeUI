@@ -112,9 +112,6 @@ public partial class App : Application
 
     private async Task StartAsync(StartupEventArgs e)
     {
-        var repositoryRoot = RootPathResolver.GetRepositoryRoot();
-        Environment.SetEnvironmentVariable(Consts.COMPOSEUI_MODULE_REPOSITORY_ENVIRONMENT_VARIABLE_NAME, repositoryRoot, EnvironmentVariableTarget.Process);
-
         var host = new HostBuilder()
             .ConfigureAppConfiguration(
                 config => config
@@ -184,7 +181,7 @@ public partial class App : Application
 
         void ConfigureModules()
         {
-            services.AddModuleLoader();
+            services.AddModuleLoader(options => context.Configuration.GetSection("NativeModuleLaunch").Bind(options));
             services.Configure<ModuleCatalogOptions>(
                 context.Configuration.GetSection(ModuleCatalogOptions.ConfigurationPath));
             services.AddSingleton<ModuleCatalog>();

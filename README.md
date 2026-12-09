@@ -114,8 +114,10 @@ cd .src\shell\dotnet\
 2. Launch the FDC3 Example in the ComposeUI Shell:
 
 ```
-MorganStanley.ComposeUI.Shell --ModuleCatalog:CatalogUrl file:///C:/ComposeUI/src/Shell/dotnet/examples/module-catalog.json --FDC3:AppDirectory:Source C:/ComposeUI/examples/fdc3-appdirectory/apps-with-intents.json
+MorganStanley.ComposeUI.Shell --ModuleCatalog:CatalogUrl file:///C:/ComposeUI/src/Shell/dotnet/examples/module-catalog.json --FDC3:AppDirectory:Source C:/ComposeUI/examples/fdc3-appdirectory/apps-with-intents.json --NativeModuleLaunch:AllowedEnvironmentVariables:0 CUSTOM_GREETINGS
 ```
+
+Native apps can only be started from under the directory that the `COMPOSEUI_MODULE_REPOSITORY_ROOT` environment variable points to, so set it to the root path of the repo before the launch. The `NativeModuleLaunch:AllowedEnvironmentVariables` setting is needed because the example native app sets the `CUSTOM_GREETINGS` environment variable, and a manifest cannot set an environment variable that is not on that list.
 
 ### Serving web application
 
@@ -249,8 +251,10 @@ cd .src\shell\dotnet\
 2. Launch the FDC3 Example in the ComposeUI Shell:
 
 ```
-MorganStanley.ComposeUI.Shell --ModuleCatalog:CatalogUrl file:///C:/ComposeUI/src/Shell/dotnet/examples/module-catalog.json --FDC3:AppDirectory:Source C:/ComposeUI/examples/fdc3-appdirectory/apps-with-intents.json
+MorganStanley.ComposeUI.Shell --ModuleCatalog:CatalogUrl file:///C:/ComposeUI/src/Shell/dotnet/examples/module-catalog.json --FDC3:AppDirectory:Source C:/ComposeUI/examples/fdc3-appdirectory/apps-with-intents.json --NativeModuleLaunch:AllowedEnvironmentVariables:0 CUSTOM_GREETINGS
 ```
+
+Native apps can only be started from under the directory that the `COMPOSEUI_MODULE_REPOSITORY_ROOT` environment variable points to, so set it to the root path of the repo before the launch. The `NativeModuleLaunch:AllowedEnvironmentVariables` setting is needed because the example native app sets the `CUSTOM_GREETINGS` environment variable, and a manifest cannot set an environment variable that is not on that list.
 
 ## Visual Studio
 
