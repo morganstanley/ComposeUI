@@ -12,6 +12,8 @@
 * and limitations under the License.
 */
 
+using MorganStanley.ComposeUI.ModuleLoader;
+
 namespace MorganStanley.ComposeUI.Fdc3.AppDirectory;
 
 /// <summary>
@@ -22,10 +24,11 @@ public static class Consts
     /// <summary>
     /// Name of the environment variable that specifies the root path for the ComposeUI module repository, where modules are located or stored in subdirectories.
     /// </summary>
-    public const string COMPOSEUI_MODULE_REPOSITORY_ENVIRONMENT_VARIABLE_NAME = "COMPOSEUI_MODULE_REPOSITORY_ROOT";
+    public const string COMPOSEUI_MODULE_REPOSITORY_ENVIRONMENT_VARIABLE_NAME = NativeModuleLaunchOptions.RepositoryRootEnvironmentVariableName;
 
     /// <summary>
-    /// Default root path for the ComposeUI module repository if the environment variable is not set.
+    /// Default root path for the ComposeUI module repository if the environment variable is not set:
+    /// the <c>modules</c> directory next to the executable.
     /// </summary>
-    public static readonly string COMPOSEUI_MODULE_REPOSITORY_DEFAULT_ROOT = Path.Combine(RootPathResolver.GetRepositoryRoot(), "apps");
+    public static readonly string COMPOSEUI_MODULE_REPOSITORY_DEFAULT_ROOT = NativeModuleLaunchOptions.DefaultRoot;
 }

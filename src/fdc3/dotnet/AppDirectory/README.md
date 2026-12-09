@@ -87,6 +87,19 @@ public class MyService
 - `HttpClientName`: (Optional) Name of the HTTP client for custom configuration. If specified, an `IHttpClientFactory` must be provided to the `AppDirectory` constructor with a matching client. If an HTTP endpoint is set as the source and no `HttpClientName` is provided, a new `HttpClient` instance will be used to fetch data.
 
 
+### Native apps
+
+The module loader checks every native launch against its `NativeModuleLaunchOptions` right before it starts the process, whichever catalog the module comes from:
+- A native app can only be started from a path under the module root directory. Relative paths are resolved against that root, not against the working directory.
+  The root is the `modules` directory next to the executable; set the `COMPOSEUI_MODULE_REPOSITORY_ROOT` environment variable to use another directory, or `AllowedRoots` of `NativeModuleLaunchOptions` (see `AddModuleLoader`), which replaces the default root.
+  Paths that leave the root (for example with `..`) and paths that are not files are rejected with an error that names the app.
+- `AllowedExecutables` optionally limits which executables can be started, and the limits of the arguments apply.
+- A manifest can only set the environment variables on the `AllowedEnvironmentVariables` list, which is empty by default. Names are compared without regard to case, and a trailing `*` matches any ending.
+  The variables that startup actions add are not restricted by that list, but their names and values are checked.
+
+The arguments that the host manifest mapper takes from the app directory are rejected by default, because the directory can come from a remote source: the app is skipped, with a warning in the log, when all the apps of the directory are listed, and asking for that app by its id fails with an error that names it.
+Set `AllowNativeArguments` in the `AppDirectoryOptions` to allow them.
+
 ### 4. Supported Sources
 
 - **File**: `file:///path/to/apps.json`
