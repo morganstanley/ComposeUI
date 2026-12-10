@@ -33,7 +33,7 @@
         "@types/jest": "^30.0.0",
         "@types/node": "^24.5.2",
         "expect": "^30.2.0",
-        "glob": "13.0.6",
+        "glob": "14.0.6",
         "jest": "^30.4.2",
         "jest-extended": "7.0.0",
         "rimraf": "6.1.3",
