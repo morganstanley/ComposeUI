@@ -70,7 +70,18 @@ internal sealed class ModuleLoader : IModuleLoader, IAsyncDisposable
                 () => Task.CompletedTask,
                 (next, action) => () => action.InvokeAsync(startupContext, next));
 
-        await moduleRunner.Start(startupContext, pipeline);
+        try
+        {
+            await moduleRunner.Start(startupContext, pipeline);
+        }
+        catch
+        {
+            // The module never ran, but startup actions may have already allocated resources for it
+            // (e.g. a message router access token). Signal the end of its lifetime so they can be released.
+            _lifetimeEvents.OnNext(new LifetimeEvent.Stopped(moduleInstance, false));
+            throw;
+        }
+
         moduleInstance.AddProperties(startupContext.GetProperties());
         _lifetimeEvents.OnNext(new LifetimeEvent.Started(moduleInstance));
 

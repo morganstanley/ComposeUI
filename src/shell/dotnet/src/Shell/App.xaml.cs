@@ -13,6 +13,7 @@
  */
 
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Json;
 using System.Windows;
@@ -30,7 +31,6 @@ using MorganStanley.ComposeUI.ModuleLoader;
 using MorganStanley.ComposeUI.Shell.Abstractions;
 using MorganStanley.ComposeUI.Shell.Fdc3;
 using MorganStanley.ComposeUI.Shell.Fdc3.ResolverUI;
-using MorganStanley.ComposeUI.Shell.Messaging;
 using MorganStanley.ComposeUI.Shell.Modules;
 using MorganStanley.ComposeUI.Shell.Utilities;
 using MorganStanley.ComposeUI.Utilities;
@@ -107,9 +107,6 @@ public partial class App : Application
     private ILogger _logger = NullLogger<App>.Instance;
     private MainWindow? _shellWindow;
 
-    // TODO: Assign a unique token for each module
-    internal readonly string MessageRouterAccessToken = Guid.NewGuid().ToString("N");
-
     private async Task StartAsync(StartupEventArgs e)
     {
         var host = new HostBuilder()
@@ -141,6 +138,8 @@ public partial class App : Application
         Dispatcher.Invoke(() => OnAsyncStartupCompleted(e));
     }
 
+    // Composition root of the WPF application: it only runs when the real shell starts, so it can't be unit tested.
+    [ExcludeFromCodeCoverage]
     private void ConfigureServices(HostBuilderContext context, IServiceCollection services)
     {
         services.AddSingleton(this);
@@ -160,22 +159,13 @@ public partial class App : Application
         void ConfigureMessageRouter()
         {
             // TODO: Extensibility: plugins should be able to configure the service collection.
-            services.AddMessageRouterServer(
-                mr => mr
-                    .UseWebSockets()
-                    .UseAccessTokenValidator(
-                        (clientId, token) =>
-                        {
-                            if (MessageRouterAccessToken != token)
-                                throw new InvalidOperationException("The provided access token is invalid");
-                        }));
 
-            services.AddMessageRouter(
-                mr => mr
-                    .UseServer()
-                    .UseAccessToken(MessageRouterAccessToken));
+            // Each module instance gets its own access token.
+            services.AddMessageRouterServer(mr => mr.UseWebSockets().UseModuleAccessTokens());
 
-            services.AddTransient<IStartupAction, MessageRouterStartupAction>();
+            // The shell's in-process client (and the services built on it, e.g. the FDC3 desktop agent) connect as the host.
+            services.AddMessageRouter(mr => mr.UseServer());
+
             services.AddMessageRouterMessagingAdapter();
         }
 
