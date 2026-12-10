@@ -18,14 +18,18 @@ namespace MorganStanley.ComposeUI.Messaging.Client.Internal;
 internal sealed class InProcessConnectionFactory : IConnectionFactory
 {
     private readonly IMessageRouterServer _server;
+    private readonly IHostAccessTokenProvider? _hostAccessTokenProvider;
 
-    public InProcessConnectionFactory(IMessageRouterServer server)
+    public InProcessConnectionFactory(
+        IMessageRouterServer server,
+        IHostAccessTokenProvider? hostAccessTokenProvider = null)
     {
         _server = server;
+        _hostAccessTokenProvider = hostAccessTokenProvider;
     }
 
     public IConnection CreateConnection()
     {
-        return new InProcessConnection(_server);
+        return new InProcessConnection(_server, _hostAccessTokenProvider);
     }
 }

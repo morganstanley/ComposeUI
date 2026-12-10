@@ -24,6 +24,9 @@ public static class MessageRouterBuilderInProcessExtensions
     /// <summary>
     /// Configures the Message Router to connect to the in-process server.
     /// The server must be set up using <see cref="ServiceCollectionMessageRouterServerExtensions.AddMessageRouterServer"/>.
+    /// If the server provides an <see cref="MorganStanley.ComposeUI.Messaging.Server.IHostAccessTokenProvider"/>
+    /// (for example by calling <c>UseModuleAccessTokens</c>), the client connects with the access token of the host,
+    /// unless an access token is configured explicitly.
     /// </summary>
     /// <returns></returns>
     public static MessageRouterBuilder UseServer(this MessageRouterBuilder builder)

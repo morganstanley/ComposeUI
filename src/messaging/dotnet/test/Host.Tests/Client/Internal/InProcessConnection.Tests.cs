@@ -63,4 +63,43 @@ public class InProcessConnectionTests
 
         received.Should().Be(message);
     }
+
+    [Fact]
+    public async Task The_connect_request_without_a_token_gets_the_host_token()
+    {
+        var connection = new InProcessConnection(
+            Mock.Of<IMessageRouterServer>(),
+            Mock.Of<IHostAccessTokenProvider>(_ => _.HostAccessToken == "host-token"));
+
+        await ((IConnection)connection).SendAsync(new ConnectRequest());
+
+        var received = await ((IClientConnection)connection).ReceiveAsync();
+        received.Should().BeOfType<ConnectRequest>().Which.AccessToken.Should().Be("host-token");
+    }
+
+    [Fact]
+    public async Task The_connect_request_keeps_the_token_it_was_given()
+    {
+        var connection = new InProcessConnection(
+            Mock.Of<IMessageRouterServer>(),
+            Mock.Of<IHostAccessTokenProvider>(_ => _.HostAccessToken == "host-token"));
+
+        await ((IConnection)connection).SendAsync(new ConnectRequest { AccessToken = "own-token" });
+
+        var received = await ((IClientConnection)connection).ReceiveAsync();
+        received.Should().BeOfType<ConnectRequest>().Which.AccessToken.Should().Be("own-token");
+    }
+
+    [Fact]
+    public async Task Other_messages_are_not_touched()
+    {
+        var connection = new InProcessConnection(
+            Mock.Of<IMessageRouterServer>(),
+            Mock.Of<IHostAccessTokenProvider>(_ => _.HostAccessToken == "host-token"));
+        var message = new Protocol.Messages.TopicMessage();
+
+        await ((IConnection)connection).SendAsync(message);
+
+        (await ((IClientConnection)connection).ReceiveAsync()).Should().BeSameAs(message);
+    }
 }

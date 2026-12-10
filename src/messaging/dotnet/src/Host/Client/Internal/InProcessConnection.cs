@@ -20,9 +20,10 @@ namespace MorganStanley.ComposeUI.Messaging.Client.Internal;
 
 internal sealed class InProcessConnection : IConnection, IClientConnection
 {
-    public InProcessConnection(IMessageRouterServer server)
+    public InProcessConnection(IMessageRouterServer server, IHostAccessTokenProvider? hostAccessTokenProvider = null)
     {
         _server = server;
+        _hostAccessTokenProvider = hostAccessTokenProvider;
     }
 
     ValueTask IClientConnection.SendAsync(Message message, CancellationToken cancellationToken = default)
@@ -55,6 +56,13 @@ internal sealed class InProcessConnection : IConnection, IClientConnection
 
     ValueTask IConnection.SendAsync(Message message, CancellationToken cancellationToken = default)
     {
+        // The in-process client lives in the same process as the server, so it is the host's own client.
+        // Unless it was given a token explicitly, it connects with the host's token.
+        if (message is ConnectRequest { AccessToken: null } && _hostAccessTokenProvider != null)
+        {
+            message = new ConnectRequest { AccessToken = _hostAccessTokenProvider.HostAccessToken };
+        }
+
         return _clientToServer.Writer.WriteAsync(message, cancellationToken);
     }
 
@@ -64,6 +72,7 @@ internal sealed class InProcessConnection : IConnection, IClientConnection
     }
 
     private readonly IMessageRouterServer _server;
+    private readonly IHostAccessTokenProvider? _hostAccessTokenProvider;
     private readonly Channel<Message> _clientToServer = Channel.CreateUnbounded<Message>();
     private readonly Channel<Message> _serverToClient = Channel.CreateUnbounded<Message>();
 }
