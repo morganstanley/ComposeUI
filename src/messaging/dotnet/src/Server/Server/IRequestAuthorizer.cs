@@ -21,6 +21,8 @@ namespace MorganStanley.ComposeUI.Messaging.Server;
 /// <remarks>
 /// The Message Router is a public pub/sub bus: without an authorizer every connected client may use any
 /// service or topic name. Register an authorizer to keep some names for the host.
+/// The authorizer decides by the identity that the <see cref="IClientAuthenticator"/> gave the client; without an
+/// authenticator every client has an empty identity.
 /// A denied request fails with <see cref="MessageRouterErrors.AuthorizationFailed"/>.
 /// An exception thrown by the authorizer also fails the request, so a faulty authorizer denies access.
 /// </remarks>

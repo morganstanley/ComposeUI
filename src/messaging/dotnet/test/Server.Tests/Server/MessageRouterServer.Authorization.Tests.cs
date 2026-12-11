@@ -11,6 +11,7 @@
 // and limitations under the License.
 
 using System.Security.Claims;
+using Microsoft.Extensions.Logging;
 using MorganStanley.ComposeUI.Messaging.Instrumentation;
 using MorganStanley.ComposeUI.Messaging.Protocol;
 using MorganStanley.ComposeUI.Messaging.Protocol.Messages;
@@ -181,15 +182,70 @@ public class MessageRouterServerAuthorizationTests : IDisposable
         module.Received.OfType<RegisterServiceResponse>().Single().Error.Should().NotBeNull();
     }
 
+    [Fact]
+    public async Task A_denied_publish_is_logged_as_a_warning_and_the_client_stays_connected()
+    {
+        var module = await ConnectAsync("module");
+
+        await module.SendToServer(
+            Request(new PublishMessage {RequestId = "1", Topic = ReservedName, Payload = MessageBuffer.Create("forged")}));
+        await WaitForCompletionAsync();
+
+        await module.SendToServer(
+            Request(new PublishMessage {RequestId = "2", Topic = OpenName, Payload = MessageBuffer.Create("fine")}));
+        await WaitForCompletionAsync();
+
+        module.Received.OfType<PublishResponse>().Select(response => response.Error?.Name)
+            .Should().Equal(MessageRouterErrors.AuthorizationFailed, null);
+        LogCount(_logger, LogLevel.Warning).Should().Be(1);
+        LogCount(_logger, LogLevel.Error).Should().Be(0);
+    }
+
+    [Fact]
+    public void A_warning_is_logged_if_an_authorizer_is_registered_without_a_client_authenticator()
+    {
+        var logger = CreateLogger();
+
+        _ = new MessageRouterServer(
+            new MessageRouterServerDependencies(requestAuthorizer: _authorizer),
+            logger.Object);
+
+        LogCount(logger, LogLevel.Warning).Should().Be(1);
+    }
+
+    [Fact]
+    public void No_warning_is_logged_if_the_authorizer_has_a_client_authenticator()
+    {
+        var logger = CreateLogger();
+
+        _ = new MessageRouterServer(
+            new MessageRouterServerDependencies(clientAuthenticator: new RoleAuthenticator(), requestAuthorizer: _authorizer),
+            logger.Object);
+
+        LogCount(logger, LogLevel.Warning).Should().Be(0);
+    }
+
     private const string ReservedName = "reserved/name";
     private const string OpenName = "open/name";
     private const string DeniedSubscriptionTopic = "reserved/secret";
 
     private readonly RecordingAuthorizer _authorizer = new();
+    private readonly Mock<ILogger<MessageRouterServer>> _logger = CreateLogger();
     private MessageRouterServer _server = null!;
     private MessageRouterDiagnosticObserver _observer = null!;
 
     private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(2);
+
+    private static int LogCount(Mock<ILogger<MessageRouterServer>> logger, LogLevel level) =>
+        logger.Invocations.Count(invocation => invocation.Method.Name == "Log" && invocation.Arguments[0] is LogLevel logged && logged == level);
+
+    private static Mock<ILogger<MessageRouterServer>> CreateLogger()
+    {
+        var logger = new Mock<ILogger<MessageRouterServer>>();
+        logger.Setup(_ => _.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
+
+        return logger;
+    }
 
     private void Initialize(IRequestAuthorizer authorizer)
     {
@@ -198,7 +254,8 @@ public class MessageRouterServerAuthorizationTests : IDisposable
         _server = new MessageRouterServer(
             new MessageRouterServerDependencies(
                 clientAuthenticator: new RoleAuthenticator(),
-                requestAuthorizer: authorizer));
+                requestAuthorizer: authorizer),
+            _logger.Object);
         _observer = new MessageRouterDiagnosticObserver(_server);
     }
 

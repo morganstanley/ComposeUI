@@ -34,6 +34,14 @@ internal class MessageRouterServer : IMessageRouterServer
         _clientAuthenticator = dependencies.ClientAuthenticator;
         _requestAuthorizer = dependencies.RequestAuthorizer;
         _logger = logger ?? NullLogger<MessageRouterServer>.Instance;
+
+        if (_requestAuthorizer != null && _clientAuthenticator == null)
+        {
+            // Without an authenticator every client has an empty identity, so an authorizer that relies on the identity
+            // (e.g. one that reserves names for the host) denies every client, including the host.
+            _logger.LogWarning(
+                "A request authorizer is registered but there is no client authenticator, so every client has an empty identity.");
+        }
     }
 
     /// <summary>
@@ -110,6 +118,15 @@ internal class MessageRouterServer : IMessageRouterServer
 
         if (!await _requestAuthorizer.IsAllowed(client.Principal, operation, name))
         {
+            if (_logger.IsEnabled(LogLevel.Warning))
+            {
+                _logger.LogWarning(
+                    "Client '{ClientId}' was denied '{Operation}' on '{Name}'",
+                    client.ClientId,
+                    operation,
+                    name);
+            }
+
             throw ThrowHelper.AuthorizationFailed($"The client is not allowed to perform '{operation}' on '{name}'");
         }
     }
@@ -328,7 +345,13 @@ internal class MessageRouterServer : IMessageRouterServer
             {
                 OnRequestStop(message, exception);
             }
-            
+
+            // A denied request is an expected outcome that is already logged and answered, like in the other handlers.
+            if (exception is MessageRouterException {Name: MessageRouterErrors.AuthorizationFailed})
+            {
+                return;
+            }
+
             throw;
         }
     }

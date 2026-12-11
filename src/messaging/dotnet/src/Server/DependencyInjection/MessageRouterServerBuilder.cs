@@ -88,10 +88,13 @@ public sealed class MessageRouterServerBuilder
 
     /// <summary>
     /// Registers an <see cref="IRequestAuthorizer"/> that decides which clients may use which services and topics.
-    /// Without one, every connected client may use any name.
+    /// Without one, every connected client may use any name. The authorizer decides by the identity of the client,
+    /// so register an <see cref="IClientAuthenticator"/> as well. If this is called more than once, the last registration wins.
     /// </summary>
     public MessageRouterServerBuilder UseRequestAuthorizer(IRequestAuthorizer authorizer)
     {
+        ArgumentNullException.ThrowIfNull(authorizer);
+
         ServiceCollection.AddSingleton(authorizer);
 
         return this;
@@ -99,10 +102,13 @@ public sealed class MessageRouterServerBuilder
 
     /// <summary>
     /// Registers an <see cref="IRequestAuthorizer"/> that decides which clients may use which services and topics.
-    /// Without one, every connected client may use any name.
+    /// Without one, every connected client may use any name. The authorizer decides by the identity of the client,
+    /// so register an <see cref="IClientAuthenticator"/> as well. If this is called more than once, the last registration wins.
     /// </summary>
     public MessageRouterServerBuilder UseRequestAuthorizer(Func<IServiceProvider, IRequestAuthorizer> factory)
     {
+        ArgumentNullException.ThrowIfNull(factory);
+
         ServiceCollection.AddSingleton(factory);
 
         return this;
