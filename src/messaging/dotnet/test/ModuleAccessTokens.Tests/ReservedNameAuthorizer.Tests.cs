@@ -104,12 +104,13 @@ public class ReservedNameAuthorizerTests
     }
 
     [Fact]
-    public async Task A_prefix_ending_with_a_slash_matches_only_the_names_below_it()
+    public async Task A_prefix_ending_with_a_slash_matches_the_names_below_it_and_the_prefix_itself_but_not_the_path_without_the_slash()
     {
         var authorizer = Authorizer(ReservedNameRule.Reserve(RequestOperation.Publish, "root/raiseIntent/"));
 
         (await authorizer.IsAllowed(Module(), RequestOperation.Publish, "root/raiseIntent/intent/instance")).Should().BeFalse();
         (await authorizer.IsAllowed(Module(), RequestOperation.Publish, "root/raiseIntent")).Should().BeTrue();
+        (await authorizer.IsAllowed(Module(), RequestOperation.Publish, "root/raiseIntent/")).Should().BeFalse();
         (await authorizer.IsAllowed(Module(), RequestOperation.Publish, "root/raiseIntentForContext")).Should().BeTrue();
     }
 

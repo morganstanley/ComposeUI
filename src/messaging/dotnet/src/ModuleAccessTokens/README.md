@@ -100,9 +100,9 @@ services.AddMessageRouterServer(mr => mr
 
 - The first rule that matches a request decides, so put an `Allow` exception before the `Reserve` rule it belongs to.
 - A request that no rule matches is allowed.
-- A name matches if it starts with the prefix and, when there is a suffix, ends with it. A prefix that ends with `/` matches the names below that path, not the path itself. Names are case sensitive.
+- A name matches if it starts with the prefix and, when there is a suffix, ends with it. A prefix that ends with `/` matches the names below that path and the name that is equal to the prefix, but not the path without the slash. Names are case sensitive.
 - A rule applies only to its operations: `RegisterService`, `Invoke`, `Publish` and `Subscribe`, which can be combined.
-- A name that a rule allows is open to every client. The authorizer does not check that a module registers only names that carry its own instance ID.
+- A name that a rule allows is open to every client. The authorizer does not check that a module registers only names that carry its own instance ID. The FDC3 instance ID that is part of a name is generated separately from the module instance ID of the access token, so checking it needs a mapping from the FDC3 desktop agent. Until then, a module can register the exempted names of another module before it does.
 
 The ComposeUI shell reserves the services under `ComposeUI/` for itself, so modules cannot register them. The services that the FDC3 clients in the modules register themselves, the channel selector and the private channel context handlers, stay open. The shell also keeps the publishing of raised intent resolutions for the FDC3 desktop agent. An application that registers a service under `ComposeUI/` from a module has to use another name.
 

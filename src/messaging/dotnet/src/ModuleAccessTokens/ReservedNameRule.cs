@@ -19,7 +19,7 @@ namespace MorganStanley.ComposeUI.Messaging.Server.ModuleAccessTokens;
 /// <remarks>
 /// A name matches if it starts with the prefix and, if there is a suffix, ends with it, and the request is one
 /// of the operations of the rule. Names are compared case-sensitively, like the server does.
-/// A prefix that ends with <c>/</c> matches the names below that path, but not the path itself.
+/// A prefix that ends with <c>/</c> matches the names below that path and the name that is equal to the prefix, but not the path without the slash.
 /// </remarks>
 public sealed class ReservedNameRule
 {
