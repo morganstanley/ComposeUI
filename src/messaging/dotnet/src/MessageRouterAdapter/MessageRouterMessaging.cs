@@ -110,7 +110,7 @@ internal class MessageRouterMessaging : IMessagingWithContext
         _messageRouter.RegisterServiceAsync(serviceName, async (name, buffer, context) =>
         {
             var payload = buffer?.GetString() ?? string.Empty;
-            var result = await subscriber(payload, new MessagingContext(context.SourceId ?? string.Empty, context.CorrelationId));
+            var result = await subscriber(payload, new MessagingContext(context.SourceId, context.CorrelationId));
 
             return string.IsNullOrEmpty(result) ? null : MessageBuffer.Create(result);
         }, cancellationToken));

@@ -47,3 +47,13 @@ public delegate ValueTask<string?> ServiceHandlerWithContext(string? request, Me
 /// <param name="request"></param>
 /// <returns></returns>
 public delegate ValueTask<TResponse?> ServiceHandler<TRequest, TResponse>(TRequest? request);
+
+/// <summary>
+/// A generic delegate type to be used with typed service registrations that also receive information about the caller e.g. <see cref="MessagingServiceJsonExtensions.RegisterJsonServiceAsync{TRequest, TResult}(IMessagingWithContext, string, ServiceHandlerWithContext{TRequest, TResult}, System.Text.Json.JsonSerializerOptions, CancellationToken)"/>
+/// </summary>
+/// <typeparam name="TRequest"></typeparam>
+/// <typeparam name="TResponse"></typeparam>
+/// <param name="request"></param>
+/// <param name="context">Information about the caller</param>
+/// <returns></returns>
+public delegate ValueTask<TResponse?> ServiceHandlerWithContext<TRequest, TResponse>(TRequest? request, MessagingContext context);
