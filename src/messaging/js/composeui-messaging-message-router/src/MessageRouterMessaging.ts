@@ -43,7 +43,7 @@ export class MessageRouterMessaging implements IMessaging {
                 console.warn(`Received empty message on topic ${topic}`);
                 return;
             }
-            subscriber(message.payload);
+            subscriber(message.payload, message.context);
         });
     }
 
@@ -69,7 +69,7 @@ export class MessageRouterMessaging implements IMessaging {
      */
     public async registerService(serviceName: string, serviceHandler: ServiceHandler, cancellationToken?: AbortSignal): Promise<AsyncDisposable> {
         await this.messageRouterClient.registerService(serviceName, async (endpoint, payload, context) => {
-             const result = await serviceHandler(payload!);
+             const result = await serviceHandler(payload!, context);
                 return result!;
         });
         

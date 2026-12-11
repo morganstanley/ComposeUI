@@ -178,6 +178,7 @@ internal class MessageRouterServer : IMessageRouterServer
                     Endpoint = message.Endpoint,
                     Payload = message.Payload,
                     CorrelationId = message.CorrelationId,
+                    SourceId = client.ClientId,
                 },
                 cancellationToken);
         }
