@@ -189,6 +189,7 @@ public class MessageRouterAdapterTests
         ex.Which.Name.Should().Be("dup");
         ex.Which.InnerException.Should().BeOfType<MessageRouterDuplicateEndpointException>();
     }
+
     [Fact]
     public async Task InvokeAsync_ThrowsRouterException_WrapsAsAdapterException()
     {

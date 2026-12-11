@@ -355,6 +355,7 @@ public class MessageRouterServerTests
             msg => msg.Endpoint == "test-service" && msg.SourceId == caller.ClientId,
             Times.Once);
     }
+
     [Fact]
     public async Task It_handles_service_invocation_with_error()
     {

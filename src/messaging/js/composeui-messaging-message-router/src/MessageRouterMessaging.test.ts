@@ -84,6 +84,7 @@ describe('MessageRouterMessaging', () => {
             expect(result).toBe('response');
         });
     });
+
     describe('publish', () => {
         it('should delegate publish to message router', async () => {
             const topic = 'test-topic';
