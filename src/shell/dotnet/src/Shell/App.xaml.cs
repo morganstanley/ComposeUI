@@ -27,10 +27,12 @@ using MorganStanley.ComposeUI.Fdc3.DesktopAgent.DependencyInjection;
 using MorganStanley.ComposeUI.LayoutPersistence;
 using MorganStanley.ComposeUI.LayoutPersistence.Abstractions;
 using MorganStanley.ComposeUI.Messaging.Abstractions;
+using MorganStanley.ComposeUI.Messaging.Server.ModuleAccessTokens;
 using MorganStanley.ComposeUI.ModuleLoader;
 using MorganStanley.ComposeUI.Shell.Abstractions;
 using MorganStanley.ComposeUI.Shell.Fdc3;
 using MorganStanley.ComposeUI.Shell.Fdc3.ResolverUI;
+using MorganStanley.ComposeUI.Shell.Messaging;
 using MorganStanley.ComposeUI.Shell.Modules;
 using MorganStanley.ComposeUI.Shell.Utilities;
 using MorganStanley.ComposeUI.Utilities;
@@ -160,8 +162,12 @@ public partial class App : Application
         {
             // TODO: Extensibility: plugins should be able to configure the service collection.
 
-            // Each module instance gets its own access token.
-            services.AddMessageRouterServer(mr => mr.UseWebSockets().UseModuleAccessTokens());
+            // Each module instance gets its own access token, and only the shell may use the reserved names.
+            services.AddMessageRouterServer(
+                mr => mr
+                    .UseWebSockets()
+                    .UseModuleAccessTokens()
+                    .UseRequestAuthorizer(new ReservedNameAuthorizer(ReservedMessageRouterNames.Rules)));
 
             // The shell's in-process client (and the services built on it, e.g. the FDC3 desktop agent) connect as the host.
             services.AddMessageRouter(mr => mr.UseServer());
