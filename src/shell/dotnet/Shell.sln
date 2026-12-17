@@ -78,6 +78,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "architecture", "architectur
 		..\..\..\site\content\architecture\adr-016-shell-api.mdx = ..\..\..\site\content\architecture\adr-016-shell-api.mdx
 		..\..\..\site\content\architecture\adr-017-netstandard-interfaces.mdx = ..\..\..\site\content\architecture\adr-017-netstandard-interfaces.mdx
 		..\..\..\site\content\architecture\adr-018-messaging-interface.mdx = ..\..\..\site\content\architecture\adr-018-messaging-interface.mdx
+		..\..\..\site\content\architecture\adr-019-capability-based-module-startup.mdx = ..\..\..\site\content\architecture\adr-019-capability-based-module-startup.mdx
 	EndProjectSection
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "MorganStanley.ComposeUI.Messaging.MessageRouterAdapter", "..\..\messaging\dotnet\src\MessageRouterAdapter\MorganStanley.ComposeUI.Messaging.MessageRouterAdapter.csproj", "{CBC47631-1F28-4CDB-A5A6-2F88BB694295}"

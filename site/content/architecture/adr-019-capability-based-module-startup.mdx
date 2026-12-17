@@ -1,0 +1,149 @@
+---
+type: ADR
+id: adr-019
+status: Proposed
+scope: global
+deciders: github group
+date: 2026-12-16
+title: Capability-based Module Startup
+---
+
+{/* Morgan Stanley makes this available to you under the Apache License, Version 2.0 (the "License"). You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0. See the NOTICE file distributed with this work for additional information regarding copyright ownership. Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License. */}
+
+## Context
+
+ComposeUI starts a module through an `IModuleRunner` chosen by the manifest's `ModuleType` (`"web"` or `"native"`). While it starts, a pipeline of startup actions delivers data to it: a Message Router access token, the FDC3 identity, the messaging adapter, the window options. This ADR is about how that data reaches a module and what decides what a module gets.
+
+### Behaviour keyed on the module type today
+
+- `Fdc3StartupAction` and `MessageRouterAdapterStartupAction` hold private handler dictionaries keyed by the type: `web` gets scripts, `native` gets environment variables (for the adapter, nothing). `ModuleAccessTokenStartupAction` checks `type is Web or Native` and has a web branch (the token as a script) and a native branch (token and URL as environment variables); it issues a token only when the host runs a Message Router WebSocket server.
+- The Shell's `ModuleService` and `WebWindowOptionsStartupAction` act only for `ModuleType.Web`. `Fdc3ModuleCatalog` and the Shell's `ComposeUIHostManifestMapper` switch on the FDC3 `AppType`, and the Shell's JSON catalog converter switches on `ModuleType` (an unknown type fails the whole catalog).
+
+Only the runner lookup in `ModuleLoader` is rightly keyed on the type: it says how a module is started. A module of a new type, such as a plugin's `hosted`, starts with no router token, no FDC3 identity and no UI, and nothing in the log says why. The handlers are private, so a plugin has no extension point and ends up copying `Fdc3StartupAction`.
+
+The mechanism for a better design exists: `StartupContext` is a typed property bag that is copied to the module instance after a successful start, and runners already add their properties (`WebStartupProperties`, `EnvironmentVariables`) before they await the pipeline.
+
+### Further problems in the current code
+
+- **Everything is offered to everyone.** Every `web` or `native` module gets a router token and an FDC3 attempt (an identity only if the id is in the app directory; otherwise the failed lookup is logged and swallowed). The sample module catalog lists public websites as web modules, and each receives the router token as a script.
+- **The handlers create the receiving end.** They call `GetOrAddProperty<WebStartupProperties>()`, so even a web manifest without web details gets a default, blank page that the Shell shows.
+- **The shared FDC3 value is incomplete.** `GetFdc3Properties` stores an `Fdc3StartupProperties` without `AppId` and returns a different, complete object; the later `GetOrAddProperty` in `Fdc3StartupAction` is a no-op. Handlers get the complete object, but the value in the bag, which the README tells plugins to read, never has the `AppId`.
+- **Script order is implicit.** The token script creates `window.composeui`, which the adapter and FDC3 scripts use, so they must run in that order. The Shell registers them in order but runs them under `Task.WhenAll`, which keeps the order only while every provider completes synchronously.
+- **A failed start is not cleaned up.** `ModuleLoader.StartModule` keeps the instance after an exception, so a later shutdown runs for a module that never started.
+
+## Decision drivers
+
+- Adding a module type must not require editing a feature package, and adding a sink (a new way of getting startup data into a module) must not require editing a runner.
+- A module that does not ask for something should not get it, new types and existing ones alike.
+- Failures must be visible: a capability that no sink can provision says so, and a module that declared a required requirement that nobody fulfilled does not start.
+- Apps from the FDC3 app directory, and web modules that are displayed, keep working. Modules from other catalogs declare what they need.
+- The module instance remains the unit of identity: FDC3 identity, router identity and credentials belong to the instance and are delivered once, at startup.
+- The average case stays simple: a module of a known type is displayed as today without declaring anything.
+
+## Decision
+
+Describe what a module gets in terms of capabilities that the container offers and requirements that the module declares. `ModuleType` stays as the launch kind: it picks the runner and the manifest factory and carries default requirements, so that existing modules keep being displayed without declaring anything.
+
+### 1. Vocabulary and flow
+
+- A **capability** is a named feature that the container, the Shell or a plugin offers to modules: messaging (`composeui.messaging`), FDC3 (`composeui.fdc3`) and displaying web UIs (`composeui.display.web`). The `composeui.` prefix is reserved for the defaults that ComposeUI provides; plugins use their own prefix.
+- A **requirement** is a module's demand for a capability, declared in its manifest. It is **required** by default; a trailing `?` makes it **optional**.
+- A **startup action** is the existing `IStartupAction`. The feature behind a capability uses it to provision the capability to a starting module: it produces the capability's startup data once.
+- A **receiving end** is a property that the runner adds to the context before the pipeline and that tells a sink how data can reach the module: `WebStartupProperties` (scripts that run before the page's own) or `EnvironmentVariables` (the variables applied when a process is launched).
+- A **sink** accepts the startup data of a capability and puts it into the receiving end of one kind of module. The **ledger** records which capabilities were provisioned.
+
+A start runs as follows. The loader picks the runner by `ModuleType` and creates the context. The runner adds its receiving ends and awaits the pipeline. Each startup action asks whether its capability is wanted, produces the data, offers it to the sinks and records the capability in the ledger if a sink accepted it. The loader then compares the ledger with the module's requirements and fails the start if a required capability is missing. Finally the runner launches the process or leaves the page to the Shell, `Started` is raised, and the Shell shows the modules whose display capability was provisioned.
+
+`ModuleType` says how a module is started. Nothing else may branch on it, except the default requirements of section 7. Display is a capability like the others, independent of the launch kind.
+
+### 2. Startup actions hand capability data to sinks
+
+A startup action computes its capability's data once and offers it to every registered sink, in registration order. A sink either accepts the data, putting it into the module and reporting true, or reports false because it does not apply. It finds its receiving end in the properties that the runner added, and **only runners create receiving ends**: a sink or action that finds none declines. Today's handlers create a `WebStartupProperties` on demand, so a web manifest without web details no longer ends up with a blank page. A loader that does not use a ComposeUI runner adds the receiving ends itself.
+
+ComposeUI ships four default sinks that reproduce today's output exactly: the FDC3 identity and the router access, each as a script (for a `WebStartupProperties`) and as environment variables (for an `EnvironmentVariables` property). A native module therefore declines the script sinks and accepts the environment sinks; a web module does the opposite. They are `public sealed`, so custom code can wrap them but not derive from them (sealing is no security boundary; sinks are trusted host code), registered with `TryAddEnumerable`, and stateless, because the loader shares them between concurrent starts. A debug log line names the module when no sink accepts. The sink contract, the ledger, the policy, the requirement types and `MessageRouterConnection` live in the module loader abstractions, so a plugin does not need the server or Shell packages.
+
+A plugin that adds a module type either lets its runner add an `EnvironmentVariables` property, which the default environment sinks serve, or registers its own sinks for `Fdc3StartupProperties` and `MessageRouterConnection`, but not both for the same data. A plugin capability is an ordinary `IStartupAction`, registered in the order it needs. The repeated steps (ask the policy, offer to the sinks, record the ledger entry, log) are helper methods, and a static contribution such as the messaging adapter's script bundle can be added inline without a sink.
+
+### 3. One writer per shared datum
+
+- `StartupContext` gets an atomic `TryAddProperty` instance method (first writer wins, as today).
+- The FDC3 agent stores the complete `Fdc3StartupProperties`, including `AppId` and the configured default channel, through it (an additive overload of `GetFdc3Properties`; the existing signature stays). It is stored only after a sink accepted it, so a module whose optional FDC3 requirement could not be provisioned is not registered as an FDC3 app.
+- Router access is a `MessageRouterConnection` (URL and token, masked in `ToString`) that is offered to the sinks and not stored in the context, so it is not copied to the module instance.
+
+### 4. Requirements in the manifest
+
+`IModuleManifest` gets a `Requirements` member, an array of strings like `Tags`; the Shell's JSON catalog reads it from a `Requirements` array (its keys are case-sensitive PascalCase). A missing, null or empty array means the module requires nothing, apart from its type's default display (section 7), and the loader logs once per module id at information level that it declares nothing. The new member breaks external implementers, who add the property; the packages are 0.1.0 alphas, so this is accepted.
+
+- Names are trimmed and case-insensitive; `x` and `x?` merge to `x`. A blank or malformed entry is an error: a JSON catalog skips the module with a warning, and a manifest created in code fails the start.
+- A required capability that was not provisioned, including one that nothing provisions (a misspelling), fails the start with a message naming the module and the capability. An optional one is logged.
+- FDC3 and messaging are independent: a page that uses the FDC3 script also needs messaging, because the script uses `window.composeui.messaging`, and declares both.
+
+A policy answers "does this module want this capability?" before an action computes anything, and actions record in the ledger what a sink accepted (for the Shell's display action: what it provisioned). The loader verifies the ledger by wrapping the pipeline, so the check runs before a process is launched. It is a wrapper and not an action, because the Shell registers the token action before it adds the module loader. A failed start emits `Stopped(false)`, so token revocation runs as today, and the loader now also removes the failed instance. After verification the ledger is sealed into a read-only snapshot, which is what the instance exposes. A sink that throws fails the start, optional or not, except `AppNotFoundException` from FDC3 provisioning ("not in the app directory"), which counts as not provisioned: a failure for `composeui.fdc3`, a log line for `composeui.fdc3?`.
+
+### 5. Manifest creation is open too
+
+- `Fdc3ModuleCatalog` asks an `IFdc3ModuleTypeResolver` for a module type (default: `Web` to `web`, `Native` to `native`) and offers the app to the registered `IFdc3ManifestFactory` instances, first match wins. It passes the derived requirements to the factory, so a plugin factory cannot forget them. Resolvers and factories decide from the standard fields of the FDC3 record. Unclaimed apps are skipped with a warning, and `GetModuleIds` is made consistent with that.
+- The Shell's mapper dictionary (keyed by `AppType`) becomes a DI collection, and the JSON catalog converter a registry of readers keyed by module type; an unknown type is skipped with a warning instead of failing the whole catalog.
+
+### 6. Requirements of an FDC3 app
+
+ComposeUI adds no field to FDC3 app records, neither in `hostManifests` nor elsewhere: the app directory is the reference implementation of a standard, and customising the standard's data format there would blur what is standard and what is ComposeUI.
+
+**Decided:** an app resolved through the app directory is looked up for an FDC3 identity by definition, so its manifest declares `composeui.messaging?` and `composeui.fdc3?`, plus its type's default display. They are optional because that reproduces today's behaviour exactly: an FDC3 app still starts in a host that issues no tokens or runs no router server. The catalog returns them from `Requirements`, so `AdditionalProperties` stay empty. An FDC3 app therefore cannot ask for strict provisioning.
+
+**Deferred:** per-app overrides as host-side configuration keyed by app id, until a concrete need appears.
+
+Module catalogs and app directories are configuration that the host operator chooses, and either may be read remotely; what a manifest requires is the host's decision, and the operator is responsible for trusting the source.
+
+### 7. Displaying a module is a capability
+
+The Shell offers `composeui.display.web`, and a module that wants to be shown requires it. Display capabilities are named `composeui.display.*`.
+
+- A new Shell startup action provisions the capability when the runner offered a `WebStartupProperties`, and records it in the ledger; `WebWindowOptionsStartupAction` keeps adding the window options that start parameters carry. `ModuleService` shows a module when its display capability was provisioned, instead of checking `ModuleType == Web`.
+- **Types carry default display capabilities, implicitly.** A module type is registered with default requirements (`IModuleTypeDefaults`, registered by whoever registers the type). `web` registers `composeui.display.web?`; `native` registers none, because the Shell presents nothing for native modules, and how it should is out of scope. The default is optional, so a host without a Shell, or a web manifest without web details, starts without a window and logs that no display was provisioned. Defaults are added to the declared requirements; declaring `composeui.display.web` without `?` makes display mandatory and fails the start where it cannot be provided.
+- **Opting out is explicit.** A module that must not be displayed declares `composeui.display.none` as its only display capability. It is always satisfiable, cannot be optional, and combined with another display capability it fails the start. Because a web module only runs inside the window that displays it, `none` on a web module means that it is not loaded; the marker is for modules that run elsewhere. The Shell's module list keeps listing every manifest.
+- A module can declare several display capabilities. Because display is a requirement, the Shell can add startup actions for what a displayed module needs, for example a way to open further views; that belongs to the proposal about several views per module instance.
+
+### Out of scope
+
+How native modules are presented in a Shell; several views per module instance and how display capabilities relate to the content kinds of that proposal; validating capability names when a catalog loads; dynamic module catalogs and app directories (`AggregateModuleCatalog` enumerates its catalogs once, and this design neither depends on dynamic catalogs nor prevents them); the order of startup actions beyond registration order.
+
+## Alternatives considered
+
+- **Keep the implicit defaults and the on-demand creation of receiving ends as an obsolete layer** (warning logs, removal later). Rejected: FDC3 apps get their requirements by derivation, so the layer would only serve undeclared modules from other catalogs, which receive a router token that they do not use, and the type-keyed code would stay.
+- **Interfaces for the module's receiving ends, in addition to sinks** ("accepts scripts", "accepts environment variables"). A plugin runner could reuse every shipped sink by implementing one small interface, and "can take scripts" would be separate from "is shown as web content". Deferred: sinks that look at the concrete properties are what the handlers do today, and the plugin case is hypothetical. The interfaces can be added later without breaking anything.
+- **Capability providers (`IStartupDataSource<T>`) and one dispatcher action instead of one startup action per feature.** It could also order providers by declared dependencies and catch misspelled names when a catalog loads. Rejected: startup actions are how ComposeUI composes features today and can do the same, and the split adds two public concepts and moves where data is produced for third-party actions. The price is that ordering stays registration order and misspellings are found when a module starts; an optional advertisement of capability names on startup actions could close the second gap later.
+- **An optional `IModuleRequirements` interface instead of a member on `IModuleManifest`.** It would not break external implementers, but a manifest could then declare nothing simply by not implementing it. Rejected: the packages are 0.1.0 alphas, and an implementer only adds one property.
+- **Keep display keyed on the presence of `WebStartupProperties`.** It works today, but a host without a Shell starts web modules that nobody sees, silently, and display stays outside the model of this ADR.
+- **Drop the module type in favour of requirements.** Launching stays a distinct concern (start a process, or just provide a URL), so the type would only be renamed, and the JSON catalogs, the FDC3 mapping and [ADR-014](adr-014-module-catalog.md) would all change.
+- **Keep the status quo.** Cheapest, but every new module type keeps being silently incomplete and plugins keep copying the FDC3 action.
+
+## Consequences
+
+**Modules and catalogs**
+
+- Apps from the FDC3 app directory and displayed web modules behave as today: their derived requirements are optional, and the `web` type carries `composeui.display.web?`.
+- Modules from other catalogs, such as the Shell's JSON catalog, get only what they declare, so a module that uses messaging declares `composeui.messaging`. The public websites of the sample catalog and the pages that the Shell creates itself (a URL on the command line, ad hoc web modules) no longer receive the router token.
+- Whoever owns a catalog lists the requirements of each module. A module that needs messaging or FDC3 and does not declare it silently stops receiving it (the loader logs once that the module declares nothing), and a module with a required capability that the host cannot provision fails to start with a message naming the module and the capability.
+- When an id occurs in several catalogs, the first wins ([ADR-014](adr-014-module-catalog.md)) and its manifest alone decides the requirements. The Shell registers the JSON catalog before the app directory, and several ids of the sample JSON catalog also occur in the sample app directories (for example `FINOS FDC3 Workbench`, `js-grid` and `js-chart`); those sample entries declare their requirements.
+
+**Plugin authors and hosts**
+
+- A plugin can add a module type with a runner, a manifest factory and, if needed, its own sinks, without editing a feature package. A type that used to be skipped silently now gets a log line or a clear start failure.
+- A loader that does not use a ComposeUI runner, and tests that build a context from just a manifest, add the receiving ends and the requirements themselves.
+
+**Cost and reversibility**
+
+- The public surface grows: the sink contract and default sinks, the ledger, the policy, the requirement types, `MessageRouterConnection`, `TryAddProperty`, the type defaults and the manifest registries. The one breaking change is `Requirements` on `IModuleManifest`; other signatures stay, and `Fdc3ModuleCatalog` gets new overloads.
+- Registrations, log messages and type defaults are easy to change later. The public interfaces, the `Requirements` syntax and the capability names are hard to take back once third-party manifests and sinks depend on them, and reversing them would need another staged migration. Interfaces for receiving ends or capability providers can still be added without breaking this design.
+
+**Security**
+
+- Sinks are trusted host code, and a registered `IStartupDataSink<MessageRouterConnection>` receives the token of every module. A module that requires messaging hands the token to every page it navigates to, frames included, because scripts run on every navigation; limiting this to the module's origin is a separate decision ([ADR-013](adr-013-script-preloading-security.md)).
+
+## Prior decisions
+
+- [ADR-004](adr-004-module-loading.md) and [ADR-014](adr-014-module-catalog.md): module loading and the module catalog. The runner lookup by module type stays.
+- [ADR-008](adr-008-module-security.md): module security. Requirements and the check make what a module is given explicit.
+- [ADR-013](adr-013-script-preloading-security.md): scripts and identity. The scripts that sinks add are the scripts of that decision.
+- [ADR-015](adr-015-module-loader-events.md): module loader events. The startup pipeline and the lifetime events are unchanged.
