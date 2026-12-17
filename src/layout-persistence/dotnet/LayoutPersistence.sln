@@ -31,6 +31,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "architecture", "architectur
 		..\..\..\site\content\architecture\adr-016-shell-api.mdx = ..\..\..\site\content\architecture\adr-016-shell-api.mdx
 		..\..\..\site\content\architecture\adr-017-netstandard-interfaces.mdx = ..\..\..\site\content\architecture\adr-017-netstandard-interfaces.mdx
 		..\..\..\site\content\architecture\adr-018-messaging-interface.mdx = ..\..\..\site\content\architecture\adr-018-messaging-interface.mdx
+		..\..\..\site\content\architecture\adr-019-capability-based-module-startup.mdx = ..\..\..\site\content\architecture\adr-019-capability-based-module-startup.mdx
 	EndProjectSection
 EndProject
 Global
