@@ -19,6 +19,9 @@ using MorganStanley.ComposeUI.Messaging.Abstractions;
 using MorganStanley.ComposeUI.Messaging.Abstractions.Exceptions;
 using MorganStanley.ComposeUI.MessagingAdapter;
 
+using AbstractionsServiceHandler = MorganStanley.ComposeUI.Messaging.Abstractions.ServiceHandler;
+using CoreServiceHandler = MorganStanley.ComposeUI.Messaging.ServiceHandler;
+
 namespace MorganStanley.ComposeUI.MessageRouterAdapter.Tests;
 
 public class MessageRouterAdapterTests
@@ -91,6 +94,99 @@ public class MessageRouterAdapterTests
         var ex = await act.Should().ThrowAsync<DuplicateServiceNameException>();
         ex.Which.Name.Should().Be("dup");
         ex.Which.Message.Should().Be("duplicate");
+        ex.Which.InnerException.Should().BeOfType<MessageRouterDuplicateEndpointException>();
+    }
+
+    [Fact]
+    public async Task RegisterServiceAsync_WithContextHandler_PassesRequestAndCallerContextToTheHandler()
+    {
+        // Arrange
+        CoreServiceHandler? routerHandler = null;
+        var mockService = new Mock<IMessageRouter>();
+        mockService
+            .Setup(s => s.RegisterServiceAsync(It.IsAny<string>(), It.IsAny<CoreServiceHandler>(), It.IsAny<CancellationToken>()))
+            .Callback<string, CoreServiceHandler, CancellationToken>((_, handler, _) => routerHandler = handler)
+            .Returns(ValueTask.CompletedTask);
+
+        var adapter = new MessageRouterMessaging(mockService.Object);
+        string? receivedRequest = null;
+        MessagingContext? receivedContext = null;
+
+        await adapter.RegisterServiceAsync(
+            "service",
+            new ServiceHandlerWithContext((request, context) =>
+            {
+                receivedRequest = request;
+                receivedContext = context;
+                return new ValueTask<string?>("response");
+            }));
+
+        // Act
+        var response = await routerHandler!(
+            "service",
+            MessageBuffer.Create("payload"),
+            new MessageContext { SourceId = "caller-1", CorrelationId = "corr-1" });
+
+        // Assert
+        receivedRequest.Should().Be("payload");
+        receivedContext.Should().NotBeNull();
+        receivedContext!.SourceId.Should().Be("caller-1");
+        receivedContext.CorrelationId.Should().Be("corr-1");
+        response!.GetString().Should().Be("response");
+    }
+
+    [Fact]
+    public async Task RegisterServiceAsync_WithoutContext_StillPassesThePayloadAndReturnsTheResponse()
+    {
+        // Arrange
+        CoreServiceHandler? routerHandler = null;
+        var mockService = new Mock<IMessageRouter>();
+        mockService
+            .Setup(s => s.RegisterServiceAsync(It.IsAny<string>(), It.IsAny<CoreServiceHandler>(), It.IsAny<CancellationToken>()))
+            .Callback<string, CoreServiceHandler, CancellationToken>((_, handler, _) => routerHandler = handler)
+            .Returns(ValueTask.CompletedTask);
+
+        var adapter = new MessageRouterMessaging(mockService.Object);
+        string? receivedRequest = null;
+
+        await adapter.RegisterServiceAsync(
+            "service",
+            new AbstractionsServiceHandler(request =>
+            {
+                receivedRequest = request;
+                return new ValueTask<string?>("response");
+            }));
+
+        // Act
+        var response = await routerHandler!(
+            "service",
+            MessageBuffer.Create("payload"),
+            new MessageContext { SourceId = "caller-1" });
+
+        // Assert
+        receivedRequest.Should().Be("payload");
+        response!.GetString().Should().Be("response");
+    }
+
+    [Fact]
+    public async Task RegisterServiceAsync_WithContextHandler_ThrowsDuplicateEndpointException_WrapsAsAdapterException()
+    {
+        // Arrange
+        var mockService = new Mock<IMessageRouter>();
+        mockService
+            .Setup(s => s.RegisterServiceAsync(It.IsAny<string>(), It.IsAny<CoreServiceHandler>(), It.IsAny<CancellationToken>()))
+            .Returns(() => ValueTask.FromException(new MessageRouterDuplicateEndpointException("dup", "duplicate")));
+
+        var adapter = new MessageRouterMessaging(mockService.Object);
+
+        // Act
+        Func<Task> act = () => adapter
+            .RegisterServiceAsync("service", new ServiceHandlerWithContext((request, context) => new ValueTask<string?>("response")))
+            .AsTask();
+
+        // Assert
+        var ex = await act.Should().ThrowAsync<DuplicateServiceNameException>();
+        ex.Which.Name.Should().Be("dup");
         ex.Which.InnerException.Should().BeOfType<MessageRouterDuplicateEndpointException>();
     }
 

@@ -50,6 +50,41 @@ describe('MessageRouterMessaging', () => {
         });
     });
 
+    describe('caller context', () => {
+        it('should pass the publisher context to the topic subscriber', async () => {
+            const handler = vi.fn();
+            const context = { sourceId: 'publisher-1', correlationId: 'corr-1' };
+            let storedCallback: Function = () => {};
+
+            (mockMessageRouter.subscribe as any).mockImplementation((t: string, callback: Function) => {
+                storedCallback = callback;
+                return Promise.resolve({ unsubscribe: vi.fn() });
+            });
+
+            await messaging.subscribe('test-topic', handler);
+            await storedCallback({ payload: 'payload', context });
+
+            expect(handler).toHaveBeenCalledWith('payload', context);
+        });
+
+        it('should pass the caller context to the service handler', async () => {
+            const handler = vi.fn().mockResolvedValue('response');
+            const context = { sourceId: 'caller-1', correlationId: 'corr-2' };
+            let registeredHandler: Function | undefined;
+
+            (mockMessageRouter.registerService as any).mockImplementation((name: string, callback: Function) => {
+                registeredHandler = callback;
+                return Promise.resolve();
+            });
+
+            await messaging.registerService('test-service', handler);
+            const result = await registeredHandler!('endpoint', 'payload', context);
+
+            expect(handler).toHaveBeenCalledWith('payload', context);
+            expect(result).toBe('response');
+        });
+    });
+
     describe('publish', () => {
         it('should delegate publish to message router', async () => {
             const topic = 'test-topic';
@@ -95,7 +130,7 @@ describe('MessageRouterMessaging', () => {
 
             const result = await registeredHandler('endpoint', 'payload', { context: 'test' });
             
-            expect(handler).toHaveBeenCalledWith('payload');
+            expect(handler).toHaveBeenCalledWith('payload', { context: 'test' });
             expect(result).toBe('response');
         });
 
@@ -117,7 +152,7 @@ describe('MessageRouterMessaging', () => {
 
             const result = await registeredHandler('endpoint', null, { context: 'test' });
             
-            expect(handler).toHaveBeenCalledWith(null);
+            expect(handler).toHaveBeenCalledWith(null, { context: 'test' });
             expect(result).toBe('response');
         });
     });
