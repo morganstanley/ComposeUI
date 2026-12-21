@@ -22,5 +22,6 @@ export const ErrorNames = {
     connectionAborted: "ConnectionAborted",
     invalidAccessToken: "InvalidAccessToken",
     authenticationFailed: "AuthenticationFailed",
+    authorizationFailed: "AuthorizationFailed",
     connectionFailed: "ConnectionFailed",
 }
