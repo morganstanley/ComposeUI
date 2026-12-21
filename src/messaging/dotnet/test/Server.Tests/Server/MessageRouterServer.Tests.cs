@@ -19,6 +19,7 @@ using MorganStanley.ComposeUI.Messaging.Instrumentation;
 using MorganStanley.ComposeUI.Messaging.Protocol;
 using MorganStanley.ComposeUI.Messaging.Protocol.Messages;
 using MorganStanley.ComposeUI.Messaging.Server.Abstractions;
+using MorganStanley.ComposeUI.Messaging.Server.ModuleAccessTokens;
 using MorganStanley.ComposeUI.Messaging.TestUtils;
 
 namespace MorganStanley.ComposeUI.Messaging.Server;
@@ -353,6 +354,86 @@ public class MessageRouterServerTests
 
         service.Expect<InvokeRequest>(
             msg => msg.Endpoint == "test-service" && msg.SourceId == caller.ClientId,
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task It_stamps_the_module_identity_of_the_caller_on_a_service_invocation_and_ignores_the_one_it_sent()
+    {
+        UseServerThatAuthenticatesModules();
+        var service = await CreateAndConnectClient("service-module");
+        service.Handle(
+            (InvokeRequest req) => new InvokeResponse
+                {RequestId = req.RequestId, Payload = MessageBuffer.Create("test-response")});
+        var caller = await CreateAndConnectClient("caller-module");
+        await service.SendToServer(RegisterRequest(new RegisterServiceRequest {Endpoint = "test-service"}));
+        await WaitForCompletionAsync();
+
+        await caller.SendToServer(
+            RegisterRequest(
+                new InvokeRequest
+                {
+                    RequestId = "1",
+                    Endpoint = "test-service",
+                    Payload = MessageBuffer.Create("test-payload"),
+                    SourceModuleId = "forged-module",
+                    SourceModuleInstanceId = "forged-instance"
+                }));
+        await WaitForCompletionAsync();
+
+        service.Expect<InvokeRequest>(
+            msg => msg.Endpoint == "test-service"
+                   && msg.SourceModuleId == "caller-module"
+                   && msg.SourceModuleInstanceId == "caller-module-instance",
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task It_stamps_the_module_identity_of_the_publisher_on_a_topic_message()
+    {
+        UseServerThatAuthenticatesModules();
+        var subscriber = await CreateAndConnectClient("subscriber-module");
+        var publisher = await CreateAndConnectClient("publisher-module");
+        await subscriber.SendToServer(RegisterRequest(new SubscribeMessage {Topic = "test-topic"}));
+        await WaitForCompletionAsync();
+
+        await publisher.SendToServer(
+            RegisterRequest(new PublishMessage {Topic = "test-topic", Payload = MessageBuffer.Create("test-payload")}));
+        await WaitForCompletionAsync();
+
+        subscriber.Expect<Protocol.Messages.TopicMessage>(
+            msg => msg.Topic == "test-topic"
+                   && msg.SourceId == publisher.ClientId
+                   && msg.SourceModuleId == "publisher-module"
+                   && msg.SourceModuleInstanceId == "publisher-module-instance",
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task It_does_not_set_a_module_identity_for_a_client_that_has_none_and_ignores_the_one_it_sent()
+    {
+        var service = await CreateAndConnectClient();
+        service.Handle(
+            (InvokeRequest req) => new InvokeResponse
+                {RequestId = req.RequestId, Payload = MessageBuffer.Create("test-response")});
+        var caller = await CreateAndConnectClient();
+        await service.SendToServer(RegisterRequest(new RegisterServiceRequest {Endpoint = "test-service"}));
+        await WaitForCompletionAsync();
+
+        await caller.SendToServer(
+            RegisterRequest(
+                new InvokeRequest
+                {
+                    RequestId = "1",
+                    Endpoint = "test-service",
+                    Payload = MessageBuffer.Create("test-payload"),
+                    SourceModuleId = "forged-module",
+                    SourceModuleInstanceId = "forged-instance"
+                }));
+        await WaitForCompletionAsync();
+
+        service.Expect<InvokeRequest>(
+            msg => msg.Endpoint == "test-service" && msg.SourceModuleId == null && msg.SourceModuleInstanceId == null,
             Times.Once);
     }
 
@@ -696,13 +777,32 @@ public class MessageRouterServerTests
 
     private MockClientConnection CreateClient() => new();
 
-    private async Task<MockClientConnection> CreateAndConnectClient()
+    private async Task<MockClientConnection> CreateAndConnectClient(string? accessToken = null)
     {
         var client = CreateClient();
         await _server.ClientConnected(client.Object);
-        await client.Connect();
+        await client.Connect(accessToken);
 
         return client;
+    }
+
+    /// <summary>
+    /// Replaces the server of the test with one that authenticates every access token as the module of the same name.
+    /// </summary>
+    private void UseServerThatAuthenticatesModules()
+    {
+        var authenticator = CreateAuthenticator(
+            token => new ClaimsPrincipal(
+                new ClaimsIdentity(
+                    new[]
+                    {
+                        new Claim(MessageRouterClaimTypes.ModuleId, token!),
+                        new Claim(MessageRouterClaimTypes.ModuleInstanceId, token + "-instance")
+                    },
+                    authenticationType: "test")));
+
+        _server = CreateServer(null, clientAuthenticator: authenticator.Object);
+        _diagnosticObserver = new MessageRouterDiagnosticObserver(_server);
     }
 
     private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(2);

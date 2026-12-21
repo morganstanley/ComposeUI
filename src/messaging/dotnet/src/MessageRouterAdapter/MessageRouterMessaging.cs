@@ -27,7 +27,7 @@ namespace MorganStanley.ComposeUI.MessagingAdapter;
 /// This class adapts the lower-level <see cref="IMessagingService"/> interface to the <see cref="IMessaging"/> abstraction,
 /// and ensures that exceptions from the message router are wrapped in adapter-specific exceptions.
 /// </remarks>
-internal class MessageRouterMessaging : IMessagingWithContext
+internal class MessageRouterMessaging : IMessaging
 {
     private readonly IMessageRouter _messageRouter;
     public string? ClientId => _messageRouter.ClientId;
@@ -62,6 +62,34 @@ internal class MessageRouterMessaging : IMessagingWithContext
             {
                 var message = buffer.GetString();
                 return subscriber(message);
+            });
+            var asyncDisposable = await _messageRouter.SubscribeAsync(topic, asyncSubscriber, cancellationToken);
+
+            return asyncDisposable;
+        });
+    }
+
+    /// <summary>
+    /// Subscribes to the specified topic and invokes the subscriber callback, which also receives information about the sender, when a message is received.
+    /// </summary>
+    /// <param name="topic">The topic to subscribe to.</param>
+    /// <param name="subscriber">The callback to invoke when a message is received.</param>
+    /// <param name="cancellationToken">A cancellation token to observe while waiting for the task to complete.</param>
+    /// <returns>
+    /// A <see cref="ValueTask{IDisposable}"/> representing the asynchronous subscription operation.
+    /// The result contains an <see cref="IDisposable"/> that can be used to unsubscribe.
+    /// </returns>
+    public async ValueTask<IAsyncDisposable> SubscribeAsync(
+        string topic,
+        TopicMessageHandlerWithContext subscriber,
+        CancellationToken cancellationToken = default)
+    {
+        return await WrapMessageRouterExceptionsAsync(async () =>
+        {
+            var asyncSubscriber = new MessageHandlerWithContext((buffer, context) =>
+            {
+                var message = buffer.GetString();
+                return subscriber(message, ToMessagingContext(context));
             });
             var asyncDisposable = await _messageRouter.SubscribeAsync(topic, asyncSubscriber, cancellationToken);
 
@@ -110,7 +138,7 @@ internal class MessageRouterMessaging : IMessagingWithContext
         _messageRouter.RegisterServiceAsync(serviceName, async (name, buffer, context) =>
         {
             var payload = buffer?.GetString() ?? string.Empty;
-            var result = await subscriber(payload, new MessagingContext(context.SourceId, context.CorrelationId));
+            var result = await subscriber(payload, ToMessagingContext(context));
 
             return string.IsNullOrEmpty(result) ? null : MessageBuffer.Create(result);
         }, cancellationToken));
@@ -138,6 +166,9 @@ internal class MessageRouterMessaging : IMessagingWithContext
                 cancellationToken));
             return responseBuffer?.GetString();
         });
+
+    private static MessagingContext ToMessagingContext(MessageContext context) =>
+        new(context.SourceId, context.SourceModuleId, context.SourceModuleInstanceId);
 
     /// <summary>
     /// Executes the specified asynchronous operation and wraps MessageRouter exceptions with MessagingAdapter exceptions.

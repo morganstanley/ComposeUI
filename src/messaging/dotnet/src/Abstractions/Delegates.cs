@@ -18,12 +18,28 @@ namespace MorganStanley.ComposeUI.Messaging.Abstractions;
 public delegate ValueTask TopicMessageHandler(string payload);
 
 /// <summary>
+/// The delegate type that gets called when an subscription receives a message. It also receives information about the sender.
+/// </summary>
+/// <param name="payload">The message payload</param>
+/// <param name="context">Information about the sender</param>
+public delegate ValueTask TopicMessageHandlerWithContext(string payload, MessagingContext context);
+
+/// <summary>
 /// A generic delegate type to be used with typed topic subscriptions e.g. <see cref="MessagingServiceJsonExtensions.SubscribeJsonTopicAsync{T}(IMessaging, string, TopicMessageHandler{T}, System.Text.Json.JsonSerializerOptions, CancellationToken)"/>
 /// </summary>
 /// <typeparam name="T"></typeparam>
 /// <param name="payload"></param>
 /// <returns></returns>
 public delegate ValueTask TopicMessageHandler<T>(T payload);
+
+/// <summary>
+/// A generic delegate type to be used with typed topic subscriptions that also receive information about the sender e.g. <see cref="MessagingServiceJsonExtensions.SubscribeJsonAsync{TRequest}(IMessaging, string, TopicMessageHandlerWithContext{TRequest}, System.Text.Json.JsonSerializerOptions, CancellationToken)"/>
+/// </summary>
+/// <typeparam name="T"></typeparam>
+/// <param name="payload"></param>
+/// <param name="context">Information about the sender</param>
+/// <returns></returns>
+public delegate ValueTask TopicMessageHandlerWithContext<T>(T payload, MessagingContext context);
 
 /// <summary>
 /// The delegate type that gets called when a service is invoked
@@ -49,7 +65,7 @@ public delegate ValueTask<string?> ServiceHandlerWithContext(string? request, Me
 public delegate ValueTask<TResponse?> ServiceHandler<TRequest, TResponse>(TRequest? request);
 
 /// <summary>
-/// A generic delegate type to be used with typed service registrations that also receive information about the caller e.g. <see cref="MessagingServiceJsonExtensions.RegisterJsonServiceAsync{TRequest, TResult}(IMessagingWithContext, string, ServiceHandlerWithContext{TRequest, TResult}, System.Text.Json.JsonSerializerOptions, CancellationToken)"/>
+/// A generic delegate type to be used with typed service registrations that also receive information about the caller e.g. <see cref="MessagingServiceJsonExtensions.RegisterJsonServiceAsync{TRequest, TResult}(IMessaging, string, ServiceHandlerWithContext{TRequest, TResult}, System.Text.Json.JsonSerializerOptions, CancellationToken)"/>
 /// </summary>
 /// <typeparam name="TRequest"></typeparam>
 /// <typeparam name="TResponse"></typeparam>

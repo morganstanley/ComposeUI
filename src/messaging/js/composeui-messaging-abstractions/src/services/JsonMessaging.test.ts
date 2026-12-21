@@ -61,7 +61,7 @@ describe('JsonMessaging', () => {
     describe('caller context', () => {
         it('should pass the publisher context to a typed topic subscriber', async () => {
             const payload = { data: 'test' };
-            const context = { sourceId: 'publisher-1', correlationId: 'corr-1' };
+            const context = { sourceId: 'publisher-1', sourceModuleId: 'module-1', sourceModuleInstanceId: 'instance-1' };
             const handler = vi.fn();
             (mockMessaging.subscribe as any).mockImplementation(async (topic: string, callback: any) => {
                 await callback(JSON.stringify(payload), context);
@@ -75,7 +75,7 @@ describe('JsonMessaging', () => {
 
         it('should pass the caller context to a typed service handler', async () => {
             const request = { data: 'test' };
-            const context = { sourceId: 'caller-1', correlationId: 'corr-2' };
+            const context = { sourceId: 'caller-1', sourceModuleId: 'module-2', sourceModuleInstanceId: 'instance-2' };
             const handler = vi.fn().mockResolvedValue({ result: 'success' });
             let registered: any;
             (mockMessaging.registerService as any).mockImplementation(async (name: string, callback: any) => {

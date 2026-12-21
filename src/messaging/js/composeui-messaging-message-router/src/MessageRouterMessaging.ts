@@ -11,8 +11,8 @@
  *  
  */
 
-import { IMessaging, ServiceHandler, TopicMessageHandler } from "@morgan-stanley/composeui-messaging-abstractions";
-import { MessageRouter } from "@morgan-stanley/composeui-messaging-client";
+import { IMessaging, MessageContext, ServiceHandler, TopicMessageHandler } from "@morgan-stanley/composeui-messaging-abstractions";
+import { MessageContext as ClientMessageContext, MessageRouter } from "@morgan-stanley/composeui-messaging-client";
 import { Unsubscribable } from "rxjs";
 import { AsyncDisposableWrapper } from "./AsyncDisposableWrapper";
 
@@ -43,7 +43,7 @@ export class MessageRouterMessaging implements IMessaging {
                 console.warn(`Received empty message on topic ${topic}`);
                 return;
             }
-            subscriber(message.payload, message.context);
+            subscriber(message.payload, this.toHandlerContext(message.context));
         });
     }
 
@@ -69,12 +69,20 @@ export class MessageRouterMessaging implements IMessaging {
      */
     public async registerService(serviceName: string, serviceHandler: ServiceHandler, cancellationToken?: AbortSignal): Promise<AsyncDisposable> {
         await this.messageRouterClient.registerService(serviceName, async (endpoint, payload, context) => {
-             const result = await serviceHandler(payload!, context);
+             const result = await serviceHandler(payload!, this.toHandlerContext(context));
                 return result!;
         });
         
         const disposable = new AsyncDisposableWrapper(this.messageRouterClient, serviceName);
         return disposable;
+    }
+
+    private toHandlerContext(context: ClientMessageContext): MessageContext {
+        return {
+            sourceId: context.sourceId,
+            sourceModuleId: context.sourceModuleId,
+            sourceModuleInstanceId: context.sourceModuleInstanceId
+        };
     }
 
     /**

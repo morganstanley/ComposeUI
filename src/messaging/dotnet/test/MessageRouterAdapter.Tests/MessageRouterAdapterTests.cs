@@ -125,14 +125,74 @@ public class MessageRouterAdapterTests
         var response = await routerHandler!(
             "service",
             MessageBuffer.Create("payload"),
-            new MessageContext { SourceId = "caller-1", CorrelationId = "corr-1" });
+            new MessageContext { SourceId = "caller-1", SourceModuleId = "module-1", SourceModuleInstanceId = "instance-1" });
 
         // Assert
         receivedRequest.Should().Be("payload");
         receivedContext.Should().NotBeNull();
         receivedContext!.SourceId.Should().Be("caller-1");
-        receivedContext.CorrelationId.Should().Be("corr-1");
+        receivedContext.SourceModuleId.Should().Be("module-1");
+        receivedContext.SourceModuleInstanceId.Should().Be("instance-1");
         response!.GetString().Should().Be("response");
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_WithContextHandler_PassesPayloadAndSenderContextToTheHandler()
+    {
+        // Arrange
+        MessageHandlerWithContext? routerHandler = null;
+        var mockService = new Mock<IMessageRouter>();
+        mockService
+            .Setup(s => s.SubscribeAsync(It.IsAny<string>(), It.IsAny<MessageHandlerWithContext>(), It.IsAny<CancellationToken>()))
+            .Callback<string, MessageHandlerWithContext, CancellationToken>((_, handler, _) => routerHandler = handler)
+            .Returns(new ValueTask<IAsyncDisposable>(Mock.Of<IAsyncDisposable>()));
+
+        var adapter = new MessageRouterMessaging(mockService.Object);
+        string? receivedPayload = null;
+        MessagingContext? receivedContext = null;
+
+        await adapter.SubscribeAsync(
+            "topic",
+            new TopicMessageHandlerWithContext((payload, context) =>
+            {
+                receivedPayload = payload;
+                receivedContext = context;
+                return ValueTask.CompletedTask;
+            }));
+
+        // Act
+        await routerHandler!(
+            MessageBuffer.Create("payload"),
+            new MessageContext { SourceId = "sender-1", SourceModuleId = "module-1", SourceModuleInstanceId = "instance-1" });
+
+        // Assert
+        receivedPayload.Should().Be("payload");
+        receivedContext.Should().NotBeNull();
+        receivedContext!.SourceId.Should().Be("sender-1");
+        receivedContext.SourceModuleId.Should().Be("module-1");
+        receivedContext.SourceModuleInstanceId.Should().Be("instance-1");
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_WithContextHandler_ThrowsRouterException_WrapsAsAdapterException()
+    {
+        // Arrange
+        var mockService = new Mock<IMessageRouter>();
+        mockService
+            .Setup(s => s.SubscribeAsync(It.IsAny<string>(), It.IsAny<MessageHandlerWithContext>(), It.IsAny<CancellationToken>()))
+            .Returns(() => new ValueTask<IAsyncDisposable>(Task.FromException<IAsyncDisposable>(new MessageRouterException("router", "router error"))));
+
+        var adapter = new MessageRouterMessaging(mockService.Object);
+
+        // Act
+        Func<Task> act = () => adapter
+            .SubscribeAsync("topic", new TopicMessageHandlerWithContext((payload, context) => ValueTask.CompletedTask))
+            .AsTask();
+
+        // Assert
+        var ex = await act.Should().ThrowAsync<MessagingException>();
+        ex.Which.Name.Should().Be("router");
+        ex.Which.InnerException.Should().BeOfType<MessageRouterException>();
     }
 
     [Fact]

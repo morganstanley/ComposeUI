@@ -18,6 +18,9 @@ export interface MessageContext {
     /** Identifier of the router client that sent the message. */
     sourceId: string;
 
-    /** Correlation identifier of the message, if any. */
-    correlationId?: string;
+    /** Module id of the sender, from its manifest. Undefined when the sender has no module identity. */
+    sourceModuleId?: string;
+
+    /** Module instance id of the sender. Undefined when the sender has no module identity. */
+    sourceModuleInstanceId?: string;
 }

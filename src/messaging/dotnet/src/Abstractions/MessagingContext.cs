@@ -17,10 +17,11 @@ namespace MorganStanley.ComposeUI.Messaging.Abstractions;
 /// </summary>
 public sealed class MessagingContext
 {
-    public MessagingContext(string sourceId, string? correlationId = null)
+    public MessagingContext(string sourceId, string? sourceModuleId = null, string? sourceModuleInstanceId = null)
     {
         SourceId = sourceId;
-        CorrelationId = correlationId;
+        SourceModuleId = sourceModuleId;
+        SourceModuleInstanceId = sourceModuleInstanceId;
     }
 
     /// <summary>
@@ -29,7 +30,16 @@ public sealed class MessagingContext
     public string SourceId { get; }
 
     /// <summary>
-    /// The correlation identifier of the message, if there is one.
+    /// The identifier of the module (from its manifest) that the sender belongs to. It is set by the message router
+    /// from the authenticated identity of the sender, and is null when the sender has no module identity,
+    /// for example when the message router does not authenticate its clients.
     /// </summary>
-    public string? CorrelationId { get; }
+    public string? SourceModuleId { get; }
+
+    /// <summary>
+    /// The unique identifier of the module instance that the sender belongs to. It is set by the message router
+    /// from the authenticated identity of the sender, and is null when the sender has no module identity,
+    /// for example when the message router does not authenticate its clients.
+    /// </summary>
+    public string? SourceModuleInstanceId { get; }
 }

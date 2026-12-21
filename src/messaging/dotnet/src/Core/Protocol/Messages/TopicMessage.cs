@@ -20,5 +20,7 @@ public sealed class TopicMessage : Message
     public string Topic { get; init; } = null!;
     public IMessageBuffer? Payload { get; init; }
     public string SourceId { get; init; } = null!;
+    public string? SourceModuleId { get; init; }
+    public string? SourceModuleInstanceId { get; init; }
     public string? CorrelationId { get; init; }
 }

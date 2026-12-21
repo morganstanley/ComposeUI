@@ -57,7 +57,7 @@ public class MessageContextEndToEndTests : IAsyncLifetime
         var service = CreateClient();
         var caller = CreateClient();
         MessagingContext? receivedContext = null;
-        await service.GetRequiredService<IMessagingWithContext>().RegisterServiceAsync(
+        await service.GetRequiredService<IMessaging>().RegisterServiceAsync(
             "test-service",
             (request, context) =>
             {
@@ -81,7 +81,7 @@ public class MessageContextEndToEndTests : IAsyncLifetime
         var service = CreateClient();
         var caller = CreateClient();
         var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-        await service.GetRequiredService<IMessagingWithContext>().RegisterJsonServiceAsync<TestRequest, TestResponse>(
+        await service.GetRequiredService<IMessaging>().RegisterJsonServiceAsync<TestRequest, TestResponse>(
             "test-json-service",
             (request, context) => new ValueTask<TestResponse?>(new TestResponse(request!.Value, context.SourceId)),
             jsonOptions);
@@ -96,11 +96,27 @@ public class MessageContextEndToEndTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_adapter_registers_the_same_instance_for_both_messaging_interfaces()
+    public async Task A_topic_subscriber_receives_the_client_id_of_the_publisher()
     {
-        var client = CreateClient();
+        var subscriber = CreateClient();
+        var publisher = CreateClient();
+        var received = new TaskCompletionSource<(string Payload, MessagingContext Context)>();
+        await subscriber.GetRequiredService<IMessaging>().SubscribeAsync(
+            "test-topic",
+            (payload, context) =>
+            {
+                received.TrySetResult((payload, context));
 
-        client.GetRequiredService<IMessagingWithContext>().Should().BeSameAs(client.GetRequiredService<IMessaging>());
+                return ValueTask.CompletedTask;
+            });
+
+        await publisher.GetRequiredService<IMessaging>().PublishAsync("test-topic", "payload");
+
+        var (receivedPayload, receivedContext) = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        receivedPayload.Should().Be("payload");
+        receivedContext.SourceId.Should().Be(publisher.GetRequiredService<IMessageRouter>().ClientId).And.NotBeNullOrEmpty();
+        receivedContext.SourceModuleId.Should().BeNull();
+        receivedContext.SourceModuleInstanceId.Should().BeNull();
     }
 
     private readonly Uri _webSocketUri = new("ws://localhost:7101/ws");
