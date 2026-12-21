@@ -37,13 +37,13 @@ public class MockClientConnection : Mock<IClientConnection>
 
     public string? ClientId { get; private set; }
 
-    public async Task Connect()
+    public async Task Connect(string? accessToken = null)
     {
         var tcs = new TaskCompletionSource<ConnectResponse>();
-        
+
         Handle<ConnectResponse>(msg => tcs.SetResult(msg));
 
-        await SendToServer(new ConnectRequest());
+        await SendToServer(new ConnectRequest {AccessToken = accessToken});
         var response = await tcs.Task;
         ClientId = response.ClientId;
     }

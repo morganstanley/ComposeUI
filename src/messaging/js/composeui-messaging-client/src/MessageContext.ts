@@ -13,5 +13,7 @@
 
 export interface MessageContext {
     sourceId: string;
+    sourceModuleId?: string;
+    sourceModuleInstanceId?: string;
     correlationId?: string;
 }

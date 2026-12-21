@@ -21,6 +21,8 @@ export interface InvokeRequest extends AbstractRequest<InvokeResponse> {
     endpoint: string;
     payload?: MessageBuffer;
     sourceId?: string;
+    sourceModuleId?: string;
+    sourceModuleInstanceId?: string;
     correlationId?: string;
 }
 

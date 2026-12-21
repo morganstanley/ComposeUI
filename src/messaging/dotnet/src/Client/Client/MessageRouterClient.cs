@@ -56,6 +56,17 @@ internal sealed class MessageRouterClient : IMessageRouter
         Protocol.Topic.Validate(topic);
         CheckState();
 
+        return SubscribeAsyncCore(GetTopic(topic), (message, _) => subscriber(message), cancellationToken);
+    }
+
+    public ValueTask<IAsyncDisposable> SubscribeAsync(
+        string topic,
+        MessageHandlerWithContext subscriber,
+        CancellationToken cancellationToken = default)
+    {
+        Protocol.Topic.Validate(topic);
+        CheckState();
+
         return SubscribeAsyncCore(GetTopic(topic), subscriber, cancellationToken);
     }
 
@@ -356,6 +367,8 @@ internal sealed class MessageRouterClient : IMessageRouter
                             new MessageContext
                             {
                                 SourceId = message.SourceId!,
+                                SourceModuleId = message.SourceModuleId,
+                                SourceModuleInstanceId = message.SourceModuleInstanceId,
                                 CorrelationId = message.CorrelationId,
                             });
 
@@ -440,6 +453,8 @@ internal sealed class MessageRouterClient : IMessageRouter
             new MessageContext
             {
                 SourceId = message.SourceId,
+                SourceModuleId = message.SourceModuleId,
+                SourceModuleInstanceId = message.SourceModuleInstanceId,
                 CorrelationId = message.CorrelationId
             });
 
@@ -601,7 +616,7 @@ internal sealed class MessageRouterClient : IMessageRouter
 
     private async ValueTask<IAsyncDisposable> SubscribeAsyncCore(
         Topic topic,
-        MessageHandler handler,
+        MessageHandlerWithContext handler,
         CancellationToken cancellationToken)
     {
         var subscriber = AsyncObserver.Create<TopicMessage>(
@@ -609,7 +624,7 @@ internal sealed class MessageRouterClient : IMessageRouter
             {
                 if (message?.Payload != null)
                 {
-                    await handler(message.Payload);
+                    await handler(message.Payload, message.Context);
                 }
                 else
                 {

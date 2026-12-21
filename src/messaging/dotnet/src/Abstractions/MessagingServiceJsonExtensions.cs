@@ -100,6 +100,27 @@ public static class MessagingServiceJsonExtensions
     }
 
     /// <summary>
+    /// Registers a service with <see cref="IMessaging.RegisterServiceAsync(string, ServiceHandlerWithContext, CancellationToken)"/>. The service handler will parse the request into the request type from JSON, serialize the response object to JSON and receive information about the caller.
+    /// </summary>
+    /// <typeparam name="TRequest">The type to deserialize the request to. Must not be string.</typeparam>
+    /// <typeparam name="TResult">The type to serialize the response to</typeparam>
+    /// <param name="messaging"></param>
+    /// <param name="serviceName">The name the service can be invoked by. Must be unique across all messaging instances</param>
+    /// <param name="typedHandler">The typed service handler to process the request. It also receives information about the caller.</param>
+    /// <param name="jsonSerializerOptions">The <see cref="JsonSerializerOptions"/> to use for deserializing requests and serializing responses</param>
+    /// <param name="cancellationToken"></param>
+    /// <returns></returns>
+    public static ValueTask<IAsyncDisposable> RegisterJsonServiceAsync<TRequest, TResult>(
+        this IMessaging messaging,
+        string serviceName,
+        ServiceHandlerWithContext<TRequest, TResult> typedHandler,
+        JsonSerializerOptions jsonSerializerOptions,
+        CancellationToken cancellationToken = default)
+    {
+        return messaging.RegisterServiceAsync(serviceName, CreateJsonServiceHandler(typedHandler, jsonSerializerOptions), cancellationToken);
+    }
+
+    /// <summary>
     /// Subscribes to a topic with <see cref="IMessaging.SubscribeAsync(string, TopicMessageHandler, CancellationToken)"/>. The topic handler will deserialize the incoming JSON string to the specified type.
     /// </summary>
     /// <typeparam name="TRequest"></typeparam>
@@ -117,6 +138,40 @@ public static class MessagingServiceJsonExtensions
         CancellationToken cancellationToken = default)
     {
         return messaging.SubscribeAsync(topic, CreateJsonTopicMessageHandler(typedHandler, jsonSerializerOptions), cancellationToken);
+    }
+
+    /// <summary>
+    /// Subscribes to a topic with <see cref="IMessaging.SubscribeAsync(string, TopicMessageHandlerWithContext, CancellationToken)"/>. The topic handler will deserialize the incoming JSON string to the specified type and also receives information about the sender.
+    /// </summary>
+    /// <typeparam name="TRequest"></typeparam>
+    /// <param name="messaging"></param>
+    /// <param name="topic"></param>
+    /// <param name="typedHandler"></param>
+    /// <param name="jsonSerializerOptions"></param>
+    /// <param name="cancellationToken"></param>
+    /// <returns></returns>
+    public static ValueTask<IAsyncDisposable> SubscribeJsonAsync<TRequest>(
+        this IMessaging messaging,
+        string topic,
+        TopicMessageHandlerWithContext<TRequest> typedHandler,
+        JsonSerializerOptions jsonSerializerOptions,
+        CancellationToken cancellationToken = default)
+    {
+        return messaging.SubscribeAsync(topic, CreateJsonTopicMessageHandler(typedHandler, jsonSerializerOptions), cancellationToken);
+    }
+
+    private static TopicMessageHandlerWithContext CreateJsonTopicMessageHandler<TRequest>(TopicMessageHandlerWithContext<TRequest> typedHandler, JsonSerializerOptions jsonSerializerOptions)
+    {
+        if (typeof(TRequest) == typeof(string))
+        {
+            throw new MessagingException("NonJsonTopic", "The handler provided accepts a string as input. This extension does not support that use-case. Use SubscribeAsync directly to register such a topic.");
+        }
+
+        return async (payload, context) =>
+        {
+            var request = JsonSerializer.Deserialize<TRequest>(payload, jsonSerializerOptions);
+            await typedHandler(request, context);
+        };
     }
 
     private static TopicMessageHandler CreateJsonTopicMessageHandler<TRequest>(TopicMessageHandler<TRequest> typedHandler, JsonSerializerOptions jsonSerializerOptions)
@@ -144,6 +199,27 @@ public static class MessagingServiceJsonExtensions
         {
             var request = payload == null ? default : JsonSerializer.Deserialize<TRequest>(payload, jsonSerializerOptions);
             var result = await realHandler(request);
+
+            if (result is string str)
+            {
+                return str;
+            }
+
+            return JsonSerializer.Serialize(result, jsonSerializerOptions);
+        };
+    }
+
+    private static ServiceHandlerWithContext CreateJsonServiceHandler<TRequest, TResult>(ServiceHandlerWithContext<TRequest, TResult> realHandler, JsonSerializerOptions jsonSerializerOptions)
+    {
+        if (typeof(TRequest) == typeof(string))
+        {
+            throw new MessagingException("NonJsonService", "The handler provided accepts a string as input. This extension does not support that use-case. Use CreateServiceHandler directly to register such a service.");
+        }
+
+        return async (payload, context) =>
+        {
+            var request = payload == null ? default : JsonSerializer.Deserialize<TRequest>(payload, jsonSerializerOptions);
+            var result = await realHandler(request, context);
 
             if (result is string str)
             {

@@ -20,5 +20,7 @@ public sealed class InvokeRequest : AbstractRequest<InvokeResponse>
     public string Endpoint { get; init; } = null!;
     public IMessageBuffer? Payload { get; init; }
     public string? SourceId { get; init; }
+    public string? SourceModuleId { get; init; }
+    public string? SourceModuleInstanceId { get; init; }
     public string? CorrelationId { get; init; }
 }
