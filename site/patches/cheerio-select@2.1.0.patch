@@ -1,0 +1,28 @@
+--- a/lib/esm/index.js	
++++ b/lib/esm/index.js	
+@@ -1,7 +1,10 @@
+ import { parse, SelectorType, isTraversal } from "css-what";
+ import { _compileToken as compileToken, prepareContext, } from "css-select";
+-import * as DomUtils from "domutils";
++import * as DomUtilsModule from "domutils";
++import { isTag } from "domhandler";
++// domutils 4 no longer re-exports isTag; take it from domhandler.
++const DomUtils = { ...DomUtilsModule, isTag };
+ import * as boolbase from "boolbase";
+ import { getDocumentRoot, groupSelectors } from "./helpers.js";
+ import { isFilter, getLimit, } from "./positionals.js";
+ // Re-export pseudo extension points
+--- a/lib/index.js	
++++ b/lib/index.js	
+@@ -45,9 +45,10 @@
+ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.select = exports.filter = exports.some = exports.is = exports.aliases = exports.pseudos = exports.filters = void 0;
+ var css_what_1 = require("css-what");
+ var css_select_1 = require("css-select");
+-var DomUtils = __importStar(require("domutils"));
++// domutils 4 no longer re-exports isTag; take it from domhandler.
++var DomUtils = Object.assign({}, __importStar(require("domutils")), { isTag: require("domhandler").isTag });
+ var boolbase = __importStar(require("boolbase"));
+ var helpers_js_1 = require("./helpers.js");
+ var positionals_js_1 = require("./positionals.js");
+ // Re-export pseudo extension points

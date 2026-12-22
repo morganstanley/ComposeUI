@@ -23,7 +23,9 @@
     "uuid": "^11.1.1",
     "parse5": "^8.1.1",
     "parse5-htmlparser2-tree-adapter": "^8.0.2",
-    "parse5-parser-stream": "^8.1.1"
+    "parse5-parser-stream": "^8.1.1",
+    "domutils": "^4.1.2",
+    "css-select": "5.2.2"
   },
   "scripts": {
     "start": "docusaurus start",
@@ -33,5 +35,9 @@
   },
   "devDependencies": {
     "prettier": "^3.8.4"
+  },
+  "patchedDependencies": {
+    "css-select@5.2.2": "patches/css-select@5.2.2.patch",
+    "cheerio-select@2.1.0": "patches/cheerio-select@2.1.0.patch"
   }
 }
