@@ -80,6 +80,9 @@ updates:
       react:
         patterns:
           - 'react*'
+      docusaurus: # core, preset and plugins must stay on the same version
+        patterns:
+          - '@docusaurus/*'
 
   - package-ecosystem: github-actions
     directory: /

@@ -1,4 +1,4 @@
-.cache
+.docusaurus
+build
 package.json
 package-lock.json
-public
