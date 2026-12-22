@@ -16,6 +16,6 @@
     "url": "git+https://github.com/MorganStanley/ComposeUI.git"
   },
   "devDependencies": {
-    "lerna": "^9.0.4"
+    "lerna": "^10.1.3"
   }
 }
