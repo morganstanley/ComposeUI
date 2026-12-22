@@ -1,0 +1,57 @@
+--- a/lib/esm/index.js	
++++ b/lib/esm/index.js	
+@@ -1,11 +1,14 @@
+ import * as DomUtils from "domutils";
++import { isTag } from "domhandler";
+ import boolbase from "boolbase";
+ import { compile as compileRaw, compileUnsafe, compileToken, } from "./compile.js";
+ import { getNextSiblings } from "./pseudo-selectors/subselects.js";
++// domutils 4 no longer re-exports isTag; take it from domhandler, as css-select 7 does.
++const defaultAdapter = { ...DomUtils, isTag };
+ const defaultEquals = (a, b) => a === b;
+ const defaultOptions = {
+-    adapter: DomUtils,
++    adapter: defaultAdapter,
+     equals: defaultEquals,
+ };
+ function convertOptionFormats(options) {
+     var _a, _b, _c, _d;
+@@ -14,9 +17,9 @@
+      */
+     // @ts-expect-error Default options may have incompatible `Node` / `ElementNode`.
+     const opts = options !== null && options !== void 0 ? options : defaultOptions;
+     // @ts-expect-error Same as above.
+-    (_a = opts.adapter) !== null && _a !== void 0 ? _a : (opts.adapter = DomUtils);
++    (_a = opts.adapter) !== null && _a !== void 0 ? _a : (opts.adapter = defaultAdapter);
+     // @ts-expect-error `equals` does not exist on `Options`
+     (_b = opts.equals) !== null && _b !== void 0 ? _b : (opts.equals = (_d = (_c = opts.adapter) === null || _c === void 0 ? void 0 : _c.equals) !== null && _d !== void 0 ? _d : defaultEquals);
+     return opts;
+ }
+--- a/lib/index.js	
++++ b/lib/index.js	
+@@ -30,11 +30,13 @@
+ var DomUtils = __importStar(require("domutils"));
+ var boolbase_1 = __importDefault(require("boolbase"));
+ var compile_js_1 = require("./compile.js");
+ var subselects_js_1 = require("./pseudo-selectors/subselects.js");
++// domutils 4 no longer re-exports isTag; take it from domhandler, as css-select 7 does.
++var defaultAdapter = Object.assign({}, DomUtils, { isTag: require("domhandler").isTag });
+ var defaultEquals = function (a, b) { return a === b; };
+ var defaultOptions = {
+-    adapter: DomUtils,
++    adapter: defaultAdapter,
+     equals: defaultEquals,
+ };
+ function convertOptionFormats(options) {
+     var _a, _b, _c, _d;
+@@ -43,9 +45,9 @@
+      */
+     // @ts-expect-error Default options may have incompatible `Node` / `ElementNode`.
+     var opts = options !== null && options !== void 0 ? options : defaultOptions;
+     // @ts-expect-error Same as above.
+-    (_a = opts.adapter) !== null && _a !== void 0 ? _a : (opts.adapter = DomUtils);
++    (_a = opts.adapter) !== null && _a !== void 0 ? _a : (opts.adapter = defaultAdapter);
+     // @ts-expect-error `equals` does not exist on `Options`
+     (_b = opts.equals) !== null && _b !== void 0 ? _b : (opts.equals = (_d = (_c = opts.adapter) === null || _c === void 0 ? void 0 : _c.equals) !== null && _d !== void 0 ? _d : defaultEquals);
+     return opts;
+ }
