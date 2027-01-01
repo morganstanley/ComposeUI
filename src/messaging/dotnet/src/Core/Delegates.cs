@@ -17,6 +17,11 @@ namespace MorganStanley.ComposeUI.Messaging;
 public delegate ValueTask MessageHandler(IMessageBuffer message);
 
 /// <summary>
+/// The delegate type that gets called when a topic subscription receives a message. It also receives information about the sender.
+/// </summary>
+public delegate ValueTask MessageHandlerWithContext(IMessageBuffer message, MessageContext context);
+
+/// <summary>
 /// The delegate type that gets called when an endpoint is invoked.
 /// </summary>
 public delegate ValueTask<IMessageBuffer?> ServiceHandler(string endpoint, IMessageBuffer? payload, MessageContext context);

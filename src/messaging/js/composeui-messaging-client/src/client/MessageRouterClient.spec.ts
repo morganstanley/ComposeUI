@@ -271,6 +271,61 @@ describe("MessageRouterClient", () => {
 
         });
 
+        it("passes the sender module identity of a topic message to the subscriber", async () => {
+
+            const client = new MessageRouterClient(connection, {});
+            const subscriber = jest.fn();
+
+            connection.handle<messages.SubscribeMessage>(
+                "Subscribe",
+                msg => connection.sendToClient<messages.SubscribeResponse>({ type: "SubscribeResponse", requestId: msg.requestId }));
+
+            await client.subscribe("test-topic", subscriber);
+
+            await connection.sendToClient<messages.TopicMessage>({
+                type: "Topic",
+                topic: "test-topic",
+                payload: "test-payload",
+                sourceId: "test-source-id",
+                sourceModuleId: "test-module-id",
+                sourceModuleInstanceId: "test-module-instance-id"
+            });
+
+            await new Promise(process.nextTick);
+
+            const context = subscriber.mock.calls[0][0].context;
+            expect(context.sourceId).toBe("test-source-id");
+            expect(context.sourceModuleId).toBe("test-module-id");
+            expect(context.sourceModuleInstanceId).toBe("test-module-instance-id");
+        });
+
+        it("leaves the sender module identity undefined if the topic message carries none", async () => {
+
+            const client = new MessageRouterClient(connection, {});
+            const subscriber = jest.fn();
+
+            connection.handle<messages.SubscribeMessage>(
+                "Subscribe",
+                msg => connection.sendToClient<messages.SubscribeResponse>({ type: "SubscribeResponse", requestId: msg.requestId }));
+
+            await client.subscribe("test-topic", subscriber);
+
+            await connection.sendToClient<messages.TopicMessage>({
+                type: "Topic",
+                topic: "test-topic",
+                payload: "test-payload",
+                sourceId: "test-source-id"
+            });
+
+            await new Promise(process.nextTick);
+
+            expect(subscriber).toHaveBeenCalledTimes(1);
+            const context = subscriber.mock.calls[0][0].context;
+            expect(context.sourceId).toBe("test-source-id");
+            expect(context.sourceModuleId).toBeUndefined();
+            expect(context.sourceModuleInstanceId).toBeUndefined();
+        });
+
         it("invokes the subscribed callback", async () => {
 
             const client = new MessageRouterClient(connection, {});
@@ -559,6 +614,66 @@ describe("MessageRouterClient", () => {
                     payload: "Re: test-payload"
                 })
             );
+        });
+
+        it("passes the sender module identity of an invoke request to the handler", async () => {
+
+            const client = new MessageRouterClient(connection, {});
+
+            connection.handle<messages.RegisterServiceRequest>(
+                "RegisterService",
+                msg => connection.sendToClient<messages.RegisterServiceResponse>({ type: "RegisterServiceResponse", requestId: msg.requestId }));
+
+            const mockHandler = jest.fn((endpoint: string, payload: any, context: MessageContext) => "Re: " + payload);
+
+            await client.registerService("test-service", mockHandler);
+
+            await connection.sendToClient<messages.InvokeRequest>({
+                type: "Invoke",
+                endpoint: "test-service",
+                requestId: "1",
+                payload: "test-payload",
+                sourceId: "sender-id",
+                sourceModuleId: "sender-module-id",
+                sourceModuleInstanceId: "sender-module-instance-id"
+            });
+
+            await new Promise(process.nextTick);
+
+            expect(mockHandler).toHaveBeenCalledTimes(1);
+            const context = mockHandler.mock.calls[0][2];
+            expect(context.sourceId).toBe("sender-id");
+            expect(context.sourceModuleId).toBe("sender-module-id");
+            expect(context.sourceModuleInstanceId).toBe("sender-module-instance-id");
+        });
+
+        it("leaves the sender module identity undefined if the invoke request carries none", async () => {
+
+            const client = new MessageRouterClient(connection, {});
+
+            connection.handle<messages.RegisterServiceRequest>(
+                "RegisterService",
+                msg => connection.sendToClient<messages.RegisterServiceResponse>({ type: "RegisterServiceResponse", requestId: msg.requestId }));
+
+            const mockHandler = jest.fn((endpoint: string, payload: any, context: MessageContext) => "Re: " + payload);
+
+            await client.registerService("test-service", mockHandler);
+
+            await connection.sendToClient<messages.InvokeRequest>({
+                type: "Invoke",
+                endpoint: "test-service",
+                requestId: "1",
+                payload: "test-payload",
+                sourceId: "sender-id"
+            });
+
+            await new Promise(process.nextTick);
+
+            expect(mockHandler).toHaveBeenCalledTimes(1);
+            const context = mockHandler.mock.calls[0][2];
+            expect(context.sourceId).toBe("sender-id");
+            expect(context.sourceModuleId).toBeUndefined();
+            expect(context.sourceModuleInstanceId).toBeUndefined();
         });
 
         it("sends an InvokeResponse with error 'Error' if the handler threw an exception", async () => {

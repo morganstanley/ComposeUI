@@ -19,6 +19,8 @@ export interface TopicMessage extends Message {
     topic: string;
     payload?: MessageBuffer;
     sourceId: string;
+    sourceModuleId?: string;
+    sourceModuleInstanceId?: string;
     correlationId?: string;
 }
 

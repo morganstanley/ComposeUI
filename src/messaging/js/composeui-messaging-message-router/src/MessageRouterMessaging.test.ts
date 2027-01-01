@@ -50,6 +50,85 @@ describe('MessageRouterMessaging', () => {
         });
     });
 
+    describe('caller context', () => {
+        it('should pass the publisher context to the topic subscriber', async () => {
+            const handler = vi.fn();
+            const context = { sourceId: 'publisher-1', correlationId: 'corr-1' };
+            let storedCallback: Function = () => {};
+
+            (mockMessageRouter.subscribe as any).mockImplementation((t: string, callback: Function) => {
+                storedCallback = callback;
+                return Promise.resolve({ unsubscribe: vi.fn() });
+            });
+
+            await messaging.subscribe('test-topic', handler);
+            await storedCallback({ payload: 'payload', context });
+
+            expect(handler).toHaveBeenCalledWith('payload', { sourceId: 'publisher-1' });
+            expect(handler.mock.calls[0][1]).not.toHaveProperty('correlationId');
+        });
+
+        it('should pass the publisher module identity to the topic subscriber', async () => {
+            const handler = vi.fn();
+            const context = { sourceId: 'publisher-1', sourceModuleId: 'module-1', sourceModuleInstanceId: 'instance-1', correlationId: 'corr-1' };
+            let storedCallback: Function = () => {};
+
+            (mockMessageRouter.subscribe as any).mockImplementation((t: string, callback: Function) => {
+                storedCallback = callback;
+                return Promise.resolve({ unsubscribe: vi.fn() });
+            });
+
+            await messaging.subscribe('test-topic', handler);
+            await storedCallback({ payload: 'payload', context });
+
+            expect(handler).toHaveBeenCalledWith('payload', {
+                sourceId: 'publisher-1',
+                sourceModuleId: 'module-1',
+                sourceModuleInstanceId: 'instance-1'
+            });
+            expect(handler.mock.calls[0][1]).not.toHaveProperty('correlationId');
+        });
+
+        it('should pass the caller context to the service handler', async () => {
+            const handler = vi.fn().mockResolvedValue('response');
+            const context = { sourceId: 'caller-1', correlationId: 'corr-2' };
+            let registeredHandler: Function | undefined;
+
+            (mockMessageRouter.registerService as any).mockImplementation((name: string, callback: Function) => {
+                registeredHandler = callback;
+                return Promise.resolve();
+            });
+
+            await messaging.registerService('test-service', handler);
+            const result = await registeredHandler!('endpoint', 'payload', context);
+
+            expect(handler).toHaveBeenCalledWith('payload', { sourceId: 'caller-1' });
+            expect(handler.mock.calls[0][1]).not.toHaveProperty('correlationId');
+            expect(result).toBe('response');
+        });
+
+        it('should pass the caller module identity to the service handler', async () => {
+            const handler = vi.fn().mockResolvedValue('response');
+            const context = { sourceId: 'caller-1', sourceModuleId: 'module-2', sourceModuleInstanceId: 'instance-2', correlationId: 'corr-2' };
+            let registeredHandler: Function | undefined;
+
+            (mockMessageRouter.registerService as any).mockImplementation((name: string, callback: Function) => {
+                registeredHandler = callback;
+                return Promise.resolve();
+            });
+
+            await messaging.registerService('test-service', handler);
+            await registeredHandler!('endpoint', 'payload', context);
+
+            expect(handler).toHaveBeenCalledWith('payload', {
+                sourceId: 'caller-1',
+                sourceModuleId: 'module-2',
+                sourceModuleInstanceId: 'instance-2'
+            });
+            expect(handler.mock.calls[0][1]).not.toHaveProperty('correlationId');
+        });
+    });
+
     describe('publish', () => {
         it('should delegate publish to message router', async () => {
             const topic = 'test-topic';
@@ -93,9 +172,9 @@ describe('MessageRouterMessaging', () => {
                 throw new Error('Handler was not registered');
             }
 
-            const result = await registeredHandler('endpoint', 'payload', { context: 'test' });
+            const result = await registeredHandler('endpoint', 'payload', { sourceId: 'caller-1' });
             
-            expect(handler).toHaveBeenCalledWith('payload');
+            expect(handler).toHaveBeenCalledWith('payload', { sourceId: 'caller-1' });
             expect(result).toBe('response');
         });
 
@@ -115,9 +194,9 @@ describe('MessageRouterMessaging', () => {
                 throw new Error('Handler was not registered');
             }
 
-            const result = await registeredHandler('endpoint', null, { context: 'test' });
+            const result = await registeredHandler('endpoint', null, { sourceId: 'caller-1' });
             
-            expect(handler).toHaveBeenCalledWith(null);
+            expect(handler).toHaveBeenCalledWith(null, { sourceId: 'caller-1' });
             expect(result).toBe('response');
         });
     });

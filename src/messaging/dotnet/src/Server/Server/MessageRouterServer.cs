@@ -20,6 +20,7 @@ using MorganStanley.ComposeUI.Messaging.Instrumentation;
 using MorganStanley.ComposeUI.Messaging.Protocol;
 using MorganStanley.ComposeUI.Messaging.Protocol.Messages;
 using MorganStanley.ComposeUI.Messaging.Server.Abstractions;
+using MorganStanley.ComposeUI.Messaging.Server.ModuleAccessTokens;
 
 namespace MorganStanley.ComposeUI.Messaging.Server;
 
@@ -178,6 +179,9 @@ internal class MessageRouterServer : IMessageRouterServer
                     Endpoint = message.Endpoint,
                     Payload = message.Payload,
                     CorrelationId = message.CorrelationId,
+                    SourceId = client.ClientId,
+                    SourceModuleId = client.ModuleId,
+                    SourceModuleInstanceId = client.ModuleInstanceId,
                 },
                 cancellationToken);
         }
@@ -270,6 +274,8 @@ internal class MessageRouterServer : IMessageRouterServer
                 Topic = message.Topic,
                 Payload = message.Payload,
                 SourceId = client.ClientId,
+                SourceModuleId = client.ModuleId,
+                SourceModuleInstanceId = client.ModuleInstanceId,
                 CorrelationId = message.CorrelationId,
             };
 
@@ -749,6 +755,16 @@ internal class MessageRouterServer : IMessageRouterServer
         public bool IsAuthenticated { get; set; }
         
         public ClaimsPrincipal Principal { get; set; } = new(new ClaimsIdentity());
+
+        /// <summary>
+        /// The module ID taken from the authenticated principal, never from the messages of the client.
+        /// </summary>
+        public string? ModuleId => Principal.FindFirst(MessageRouterClaimTypes.ModuleId)?.Value;
+
+        /// <summary>
+        /// The module instance ID taken from the authenticated principal, never from the messages of the client.
+        /// </summary>
+        public string? ModuleInstanceId => Principal.FindFirst(MessageRouterClaimTypes.ModuleInstanceId)?.Value;
     }
 
     private class Topic

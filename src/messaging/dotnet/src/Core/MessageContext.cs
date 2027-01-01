@@ -23,6 +23,18 @@ public sealed class MessageContext
     public string SourceId { get; init; } = "";
 
     /// <summary>
+    /// Gets the ID of the module (from its manifest) that the sender belongs to,
+    /// or null if the sender has no module identity.
+    /// </summary>
+    public string? SourceModuleId { get; init; }
+
+    /// <summary>
+    /// Gets the unique ID of the module instance that the sender belongs to,
+    /// or null if the sender has no module identity.
+    /// </summary>
+    public string? SourceModuleInstanceId { get; init; }
+
+    /// <summary>
     /// Gets the correlation ID of the message, if there's one.
     /// </summary>
     public string? CorrelationId { get; init; }

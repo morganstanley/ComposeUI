@@ -24,6 +24,15 @@ public interface IMessaging
     public ValueTask<IAsyncDisposable> SubscribeAsync(string topic, TopicMessageHandler subscriber, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Subscribes to a messaging topic. Messages published by OTHER messaging instances will be processed by calling the subscriber delegate, which also receives information about the sender. Messages sent by the same messaging instance will be discarded.
+    /// </summary>
+    /// <param name="topic">The name of the topic to subscribe to</param>
+    /// <param name="subscriber">The message handler delegate that is called for every message</param>
+    /// <param name="cancellationToken"></param>
+    /// <returns>An object that can be disposed to unsubscribe</returns>
+    public ValueTask<IAsyncDisposable> SubscribeAsync(string topic, TopicMessageHandlerWithContext subscriber, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Publishes a message to a topic.
     /// </summary>
     /// <param name="topic">The name of the topic to publish to</param>
@@ -40,6 +49,15 @@ public interface IMessaging
     /// <param name="cancellationToken"></param>
     /// <returns>An object that can be disposed to close the service</returns>
     public ValueTask<IAsyncDisposable> RegisterServiceAsync(string serviceName, ServiceHandler serviceHandler, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Registers a service by providing a name and a handler that also receives information about the caller.
+    /// </summary>
+    /// <param name="serviceName">The name the service can be invoked by. Must be unique across all messaging instances</param>
+    /// <param name="serviceHandler">The delegate that handles incoming service invocations</param>
+    /// <param name="cancellationToken"></param>
+    /// <returns>An object that can be disposed to close the service</returns>
+    public ValueTask<IAsyncDisposable> RegisterServiceAsync(string serviceName, ServiceHandlerWithContext serviceHandler, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Invokes a named service.

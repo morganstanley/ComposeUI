@@ -332,6 +332,8 @@ export class MessageRouterClient implements MessageRouter {
             payload: message.payload,
             context: {
                 sourceId: message.sourceId,
+                sourceModuleId: message.sourceModuleId,
+                sourceModuleInstanceId: message.sourceModuleInstanceId,
                 correlationId: message.correlationId
             }
         });
@@ -365,6 +367,8 @@ export class MessageRouterClient implements MessageRouter {
                 message.payload,
                 {
                     sourceId: message.sourceId!,
+                    sourceModuleId: message.sourceModuleId,
+                    sourceModuleInstanceId: message.sourceModuleInstanceId,
                     correlationId: message.correlationId
                 });
 

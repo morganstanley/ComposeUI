@@ -276,6 +276,83 @@ public class MessageRouterClientTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task When_Topic_message_received_it_passes_the_context_of_the_sender_to_a_subscriber_that_asks_for_it()
+    {
+        await _messageRouter.ConnectAsync();
+        _connectionMock.Handle<SubscribeMessage, SubscribeResponse>();
+
+        var withContext = new Mock<MessageHandlerWithContext>();
+        var withoutContext = new Mock<MessageHandler>();
+        await _messageRouter.SubscribeAsync("test-topic", withContext.Object);
+        await _messageRouter.SubscribeAsync("test-topic", withoutContext.Object);
+
+        await _connectionMock.SendToClient(
+            RegisterRequest(
+                new Protocol.Messages.TopicMessage
+                {
+                    Topic = "test-topic",
+                    Payload = MessageBuffer.Create("test-payload"),
+                    SourceId = "other-client",
+                    SourceModuleId = "other-module",
+                    SourceModuleInstanceId = "other-module-instance",
+                    CorrelationId = "test-correlation-id",
+                }));
+
+        await WaitForCompletionAsync();
+
+        withContext.Verify(
+            x => x(
+                It.Is<IMessageBuffer>(b => b.GetString() == "test-payload"),
+                It.Is<MessageContext>(
+                    ctx => ctx.SourceId == "other-client"
+                           && ctx.SourceModuleId == "other-module"
+                           && ctx.SourceModuleInstanceId == "other-module-instance"
+                           && ctx.CorrelationId == "test-correlation-id")),
+            Times.Once());
+        withoutContext.Verify(x => x(It.Is<IMessageBuffer>(b => b.GetString() == "test-payload")), Times.Once());
+    }
+
+    [Fact]
+    public async Task When_Invoke_message_received_it_passes_the_module_identity_of_the_sender_to_the_handler()
+    {
+        await _messageRouter.ConnectAsync();
+        var invokeResponseReceived = new TaskCompletionSource<InvokeResponse>();
+        _connectionMock.Handle<RegisterServiceRequest, RegisterServiceResponse>();
+        _connectionMock.Handle<InvokeResponse>(msg => invokeResponseReceived.SetResult(msg));
+
+        var messageHandler = new Mock<ServiceHandler>();
+        messageHandler.Setup(
+                _ => _(
+                    "test-service",
+                    It.IsAny<MessageBuffer>(),
+                    It.Is<MessageContext>(
+                        ctx => ctx.SourceId == "other-client"
+                               && ctx.SourceModuleId == "other-module"
+                               && ctx.SourceModuleInstanceId == "other-module-instance")))
+            .ReturnsAsync(() => MessageBuffer.Create("test-response"))
+            .Verifiable();
+
+        await _messageRouter.RegisterServiceAsync("test-service", messageHandler.Object);
+
+        await _connectionMock.SendToClient(
+            RegisterRequest(
+                new InvokeRequest
+                {
+                    RequestId = "1",
+                    Endpoint = "test-service",
+                    Payload = MessageBuffer.Create("test-payload"),
+                    SourceId = "other-client",
+                    SourceModuleId = "other-module",
+                    SourceModuleInstanceId = "other-module-instance"
+                }));
+
+        var response = await invokeResponseReceived.Task.WaitAsync(TestTimeout);
+
+        messageHandler.Verify();
+        response.Error.Should().BeNull();
+    }
+
+    [Fact]
     public async Task When_Topic_message_received_it_keeps_processing_messages_if_the_subscriber_calls_InvokeAsync()
     {
         await _messageRouter.ConnectAsync();

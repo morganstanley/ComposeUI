@@ -43,6 +43,23 @@ public class JsonMessageSerializerTests
         ((SubscribeMessage)message).Topic.Should().Be("a/b/c");
     }
 
+    [Fact]
+    public void The_module_identity_of_the_sender_is_sent_as_sourceModuleId_and_sourceModuleInstanceId()
+    {
+        var message = new Messages.TopicMessage
+        {
+            Topic = "testTopic",
+            SourceId = "testSourceId",
+            SourceModuleId = "testSourceModuleId",
+            SourceModuleInstanceId = "testSourceModuleInstanceId",
+        };
+
+        var json = Encoding.UTF8.GetString(JsonMessageSerializer.SerializeMessage(message));
+
+        json.Should().Contain(@"""sourceModuleId"":""testSourceModuleId""");
+        json.Should().Contain(@"""sourceModuleInstanceId"":""testSourceModuleInstanceId""");
+    }
+
     private class SerializeDeserializeTheoryData : TheoryData<Message>
     {
         public SerializeDeserializeTheoryData()
@@ -74,6 +91,27 @@ public class JsonMessageSerializerTests
                     Payload = MessageBuffer.Create("testPayload"),
                     RequestId = "testRequestId",
                     CorrelationId = "testCorrelationId",
+                });
+
+            Add(
+                new InvokeRequest
+                {
+                    Endpoint = "testEndpoint",
+                    Payload = MessageBuffer.Create("testPayload"),
+                    RequestId = "testRequestId",
+                    SourceId = "testSourceId",
+                    SourceModuleId = "testSourceModuleId",
+                    SourceModuleInstanceId = "testSourceModuleInstanceId",
+                });
+
+            Add(
+                new Messages.TopicMessage
+                {
+                    Topic = "testTopic",
+                    Payload = MessageBuffer.Create("testPayload"),
+                    SourceId = "testSourceId",
+                    SourceModuleId = "testSourceModuleId",
+                    SourceModuleInstanceId = "testSourceModuleInstanceId",
                 });
 
             Add(

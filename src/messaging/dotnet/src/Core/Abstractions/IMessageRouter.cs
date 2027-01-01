@@ -48,6 +48,17 @@ public interface IMessageRouter: IAsyncDisposable
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets an observable that represents a topic. The subscriber also receives information about the sender of each message.
+    /// </summary>
+    /// <param name="topic"></param>
+    /// <param name="subscriber"></param>
+    /// <param name="cancellationToken"></param>
+    /// <returns></returns>
+    public ValueTask<IAsyncDisposable> SubscribeAsync(string topic,
+        MessageHandlerWithContext subscriber,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Publishes a message to a topic.
     /// </summary>
     /// <param name="topic"></param>

@@ -14,6 +14,7 @@
 	  <ProjectReference Include="../../src/Client/MorganStanley.ComposeUI.Messaging.Client.csproj" />
 	  <ProjectReference Include="../../src/Server/MorganStanley.ComposeUI.Messaging.Server.csproj" />
 	  <ProjectReference Include="../../src/Host/MorganStanley.ComposeUI.Messaging.Host.csproj" />
+	  <ProjectReference Include="../../src/MessageRouterAdapter/MorganStanley.ComposeUI.Messaging.MessageRouterAdapter.csproj" />
 	  <ProjectReference Include="../../../../shared/dotnet/tests/TestUtils/MorganStanley.ComposeUI.Testing/MorganStanley.ComposeUI.Testing.csproj" />
 	</ItemGroup>
 
