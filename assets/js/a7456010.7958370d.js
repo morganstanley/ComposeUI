@@ -1,0 +1,1 @@
+"use strict";(Array.isArray(self.webpackChunk_morgan_stanley_ComposeUI_gh_pages)?self.webpackChunk_morgan_stanley_ComposeUI_gh_pages:self.webpackChunk_morgan_stanley_ComposeUI_gh_pages=[]).push([[235],{8552(e){e.exports=JSON.parse('{"name":"docusaurus-plugin-content-pages","id":"default"}')}}]);
