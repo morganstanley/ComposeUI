@@ -37,6 +37,9 @@ public static class ThrowHelper
     public static MessageRouterException AuthenticationFailed(string message) =>
         new(MessageRouterErrors.AuthenticationFailed, message);
 
+    public static MessageRouterException AuthorizationFailed(string message) =>
+        new(MessageRouterErrors.AuthorizationFailed, message);
+
     public static MessageRouterException ConnectionClosed() =>
         new(MessageRouterErrors.ConnectionClosed, "The connection has been closed");
 

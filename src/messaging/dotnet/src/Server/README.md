@@ -58,6 +58,22 @@ A client must send a `Connect` request first, whether or not an access token val
 
 WebSocket connections are closed with the status `PolicyViolation` (1008). The messages of the .NET and JavaScript clients are not affected, they already send `Connect` first.
 
+### 3. Who can use which names
+
+The Message Router is a public pub/sub bus. By default every connected client can register any service name, invoke any service, and publish or subscribe to any topic. A client that relies on a service or a topic has to decide for itself how much it trusts it.
+
+A host that keeps some names for itself can register an `IRequestAuthorizer`. The server asks it before it registers a service, invokes a service, publishes to a topic or subscribes to a topic, and passes it the identity of the client (see `IClientAuthenticator`). A denied request fails with the `AuthorizationFailed` error and changes nothing on the server. Without an authorizer nothing is checked.
+
+```csharp
+services.AddMessageRouterServer(
+    options => options
+        .UseWebSockets(...)
+        .UseClientAuthenticator(authenticator)
+        .UseRequestAuthorizer(authorizer));
+```
+
+The `MorganStanley.ComposeUI.Messaging.Server.ModuleAccessTokens` package has a ready-made authorizer that reserves names for the host.
+
 ## Dependencies
 
 This package depends on the following NuGet packages:

@@ -44,4 +44,82 @@ public class MessageRouterServerBuilderTests
         using var serviceProvider = services.BuildServiceProvider();
         serviceProvider.GetRequiredService<IClientAuthenticator>().Should().BeSameAs(authenticator);
     }
+
+    [Fact]
+    public void UseRequestAuthorizer_registers_the_authorizer_instance()
+    {
+        var authorizer = new Mock<IRequestAuthorizer>().Object;
+        var services = new ServiceCollection();
+        var builder = new MessageRouterServerBuilder(services);
+
+        var result = builder.UseRequestAuthorizer(authorizer);
+
+        result.Should().BeSameAs(builder);
+        using var serviceProvider = services.BuildServiceProvider();
+        serviceProvider.GetRequiredService<IRequestAuthorizer>().Should().BeSameAs(authorizer);
+    }
+
+    [Fact]
+    public void UseRequestAuthorizer_registers_the_authorizer_factory()
+    {
+        var authorizer = new Mock<IRequestAuthorizer>().Object;
+        var services = new ServiceCollection();
+        var builder = new MessageRouterServerBuilder(services);
+
+        var result = builder.UseRequestAuthorizer(_ => authorizer);
+
+        result.Should().BeSameAs(builder);
+        using var serviceProvider = services.BuildServiceProvider();
+        serviceProvider.GetRequiredService<IRequestAuthorizer>().Should().BeSameAs(authorizer);
+    }
+
+    [Fact]
+    public void UseRequestAuthorizer_rejects_a_missing_authorizer_or_factory()
+    {
+        var builder = new MessageRouterServerBuilder(new ServiceCollection());
+
+        var withInstance = () => builder.UseRequestAuthorizer((IRequestAuthorizer) null!);
+        var withFactory = () => builder.UseRequestAuthorizer((Func<IServiceProvider, IRequestAuthorizer>) null!);
+
+        withInstance.Should().Throw<ArgumentNullException>();
+        withFactory.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void The_last_registered_authorizer_wins()
+    {
+        var first = new Mock<IRequestAuthorizer>().Object;
+        var last = new Mock<IRequestAuthorizer>().Object;
+        var services = new ServiceCollection();
+        services.AddMessageRouterServer(mr => mr.UseRequestAuthorizer(first).UseRequestAuthorizer(last));
+
+        using var serviceProvider = services.BuildServiceProvider();
+
+        serviceProvider.GetRequiredService<MessageRouterServerDependencies>().RequestAuthorizer
+            .Should().BeSameAs(last);
+    }
+
+    [Fact]
+    public void The_server_picks_up_the_registered_authorizer()
+    {
+        var authorizer = new Mock<IRequestAuthorizer>().Object;
+        var services = new ServiceCollection();
+        services.AddMessageRouterServer(mr => mr.UseRequestAuthorizer(authorizer));
+
+        using var serviceProvider = services.BuildServiceProvider();
+
+        serviceProvider.GetRequiredService<MessageRouterServerDependencies>().RequestAuthorizer
+            .Should().BeSameAs(authorizer);
+    }
+
+    [Fact]
+    public void The_server_has_no_authorizer_unless_one_is_registered()
+    {
+        var services = new ServiceCollection();
+        services.AddMessageRouterServer(mr => { });
+
+        using var serviceProvider = services.BuildServiceProvider();
+
+        serviceProvider.GetRequiredService<MessageRouterServerDependencies>().RequestAuthorizer.Should().BeNull();
+    }
 }
